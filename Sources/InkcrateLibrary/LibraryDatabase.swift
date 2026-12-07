@@ -286,11 +286,12 @@ public struct LibraryDatabase: Sendable {
         guard !tracks.isEmpty else { return }
         try await write { db in
             for track in tracks {
-                let artistID = try Self.artistID(db, name: track.artist)
-                let albumArtistID = try Self.artistID(db, name: track.albumArtist)
+                let artistID = try Self.artistID(db, name: track.artist, sortName: track.sortArtist)
+                let albumArtistID = try Self.artistID(db, name: track.albumArtist, sortName: track.sortAlbumArtist)
                 let albumID = try Self.albumID(
                     db,
                     title: track.album,
+                    sortTitle: track.sortAlbum,
                     albumArtistID: albumArtistID,
                     year: track.year,
                     genre: track.genre,
@@ -322,7 +323,7 @@ public struct LibraryDatabase: Sendable {
                         unavailable = 0
                     """,
                     arguments: [
-                        folderID, track.relativePath, track.title, SortKey.make(track.title),
+                        folderID, track.relativePath, track.title, SortKey.make(track.sortTitle ?? track.title),
                         artistID, albumID, track.trackNo, track.discNo, track.durationMs,
                         track.format, track.bitrate, track.sampleRate, track.channels,
                         track.size, track.mtime, track.artHash,
@@ -663,18 +664,25 @@ public struct LibraryDatabase: Sendable {
         return name
     }
 
-    static func artistID(_ db: Database, name rawName: String) throws -> Int64 {
+    static func artistID(_ db: Database, name rawName: String, sortName: String? = nil) throws -> Int64 {
         let name = SortKey.display(rawName).isEmpty ? "Unknown Artist" : SortKey.display(rawName)
+        let sort = SortKey.make(sortName ?? name)
         if let id = try Int64.fetchOne(
             db,
             sql: "SELECT id FROM artists WHERE name = ?",
             arguments: [name]
         ) {
+            if sortName != nil {
+                try db.execute(
+                    sql: "UPDATE artists SET sort_name = ? WHERE id = ?",
+                    arguments: [sort, id]
+                )
+            }
             return id
         }
         try db.execute(
             sql: "INSERT INTO artists(name, sort_name) VALUES (?, ?)",
-            arguments: [name, SortKey.make(name)]
+            arguments: [name, sort]
         )
         return db.lastInsertedRowID
     }
@@ -682,12 +690,14 @@ public struct LibraryDatabase: Sendable {
     static func albumID(
         _ db: Database,
         title rawTitle: String,
+        sortTitle: String? = nil,
         albumArtistID: Int64,
         year: Int?,
         genre: String?,
         artHash: String?
     ) throws -> Int64 {
         let title = SortKey.display(rawTitle).isEmpty ? "Unknown Album" : SortKey.display(rawTitle)
+        let sort = SortKey.make(sortTitle ?? title)
         if let id = try Int64.fetchOne(
             db,
             sql: "SELECT id FROM albums WHERE title = ? AND album_artist_id = ?",
@@ -696,10 +706,11 @@ public struct LibraryDatabase: Sendable {
             try db.execute(
                 sql: """
                 UPDATE albums SET year = COALESCE(?, year), genre = COALESCE(?, genre),
-                    art_hash = COALESCE(?, art_hash)
+                    art_hash = COALESCE(?, art_hash),
+                    sort_title = CASE WHEN ? IS NULL THEN sort_title ELSE ? END
                 WHERE id = ?
                 """,
-                arguments: [year, genre, artHash, id]
+                arguments: [year, genre, artHash, sortTitle, sort, id]
             )
             return id
         }
@@ -708,7 +719,7 @@ public struct LibraryDatabase: Sendable {
             INSERT INTO albums(title, sort_title, album_artist_id, year, genre, art_hash)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            arguments: [title, SortKey.make(title), albumArtistID, year, genre, artHash]
+            arguments: [title, sort, albumArtistID, year, genre, artHash]
         )
         return db.lastInsertedRowID
     }

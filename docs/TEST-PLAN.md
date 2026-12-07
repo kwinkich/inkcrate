@@ -10,7 +10,7 @@
 
 ## Current automated coverage
 
-`bash scripts/test.sh` runs 41 Swift Testing tests in 15 suites:
+`bash scripts/test.sh` runs 42 Swift Testing tests in 15 suites:
 
 | Suite | Covers |
 | --- | --- |

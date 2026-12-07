@@ -136,6 +136,16 @@ struct AlbumView: View {
                 if model.selectedAlbum?.id == album.id, !model.albumTracks.isEmpty {
                     VStack(spacing: 1) {
                         ForEach(Array(model.albumTracks.enumerated()), id: \.element.id) { index, track in
+                            if let label = discHeading(at: index, in: model.albumTracks) {
+                                Text(label)
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(1.2)
+                                    .foregroundStyle(theme.muted)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, index == 0 ? 4 : 14)
+                                    .padding(.bottom, 4)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
                             TrackListRow(track: track, index: index) {
                                 model.play(album: album, startingAt: index)
                             }
@@ -154,5 +164,14 @@ struct AlbumView: View {
             .padding(28)
         }
         .background(theme.background)
+    }
+
+    /// Shows a disc heading only when the album actually spans more than one disc.
+    private func discHeading(at index: Int, in tracks: [TrackSummary]) -> String? {
+        let discs = Set(tracks.map { $0.discNo ?? 1 })
+        guard discs.count > 1 else { return nil }
+        let disc = tracks[index].discNo ?? 1
+        if index > 0, (tracks[index - 1].discNo ?? 1) == disc { return nil }
+        return "DISC \(disc)"
     }
 }

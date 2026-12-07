@@ -456,6 +456,51 @@ struct ScannerTests {
         #expect(second.added == 0)
         #expect(second.skipped == 5_000)
         #expect(second.failed == 0)
+
+        let started = ContinuousClock.now
+        let hits = try await db.searchTracks("Track 2500")
+        let elapsed = ContinuousClock.now - started
+        #expect(hits.contains { $0.title.contains("2500") })
+        #expect(elapsed < .milliseconds(200))
+    }
+
+    @Test func sortTagsOverrideDisplayOrder() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let db = try LibraryDatabase(path: root.appendingPathComponent("library.sqlite"))
+        try await db.saveFolder(FolderRef(id: "root", path: root.path))
+        func track(_ title: String, artist: String, sortArtist: String, album: String) -> ScannedTrack {
+            ScannedTrack(
+                relativePath: "\(artist)/\(album)/\(title).flac",
+                title: title,
+                artist: artist,
+                albumArtist: artist,
+                album: album,
+                trackNo: 1,
+                discNo: 1,
+                year: 2001,
+                genre: nil,
+                sortArtist: sortArtist,
+                durationMs: 1_000,
+                format: "flac",
+                bitrate: nil,
+                sampleRate: nil,
+                channels: nil,
+                size: 16,
+                mtime: 1,
+                artHash: nil
+            )
+        }
+        try await db.upsertTracks(
+            [
+                track("A", artist: "The Zulus", sortArtist: "aaa", album: "Work"),
+                track("B", artist: "Aardvark", sortArtist: "zzz", album: "Work"),
+            ],
+            folderID: "root",
+            newPaths: []
+        )
+        let albums = try await db.albums()
+        #expect(albums.map(\.artist) == ["The Zulus", "Aardvark"])
     }
 }
 

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 public struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openWindow) private var openWindow
     @StateObject private var panel = MiniPlayerPanelController()
     @State private var keyMonitor: Any?
@@ -30,7 +31,7 @@ public struct RootView: View {
         }
         .background(theme.background)
         .environment(\.inkcrateTheme, theme)
-        .environment(\.inkcrateQuietMode, model.quietMode)
+        .environment(\.inkcrateQuietMode, model.quietMode || reduceMotion)
         .overlay {
             if model.showPalette {
                 CommandPaletteView()
@@ -41,7 +42,7 @@ public struct RootView: View {
             SettingsView()
                 .environmentObject(model)
                 .environment(\.inkcrateTheme, theme)
-                .environment(\.inkcrateQuietMode, model.quietMode)
+                .environment(\.inkcrateQuietMode, model.quietMode || reduceMotion)
         }
         .alert(
             "Inkcrate",

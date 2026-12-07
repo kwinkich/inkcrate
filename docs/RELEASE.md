@@ -51,7 +51,9 @@ After the first release:
    preferences domain.
 4. Verify with `brew audit --cask --new inkcrate` and `brew install --cask`.
 
-A cask cannot be merged until the release URL and checksum exist.
+A cask cannot be merged until the release URL and checksum exist. The template
+is `packaging/inkcrate.rb`; replace `REPLACE_AFTER_THE_TAGGED_RELEASE` with the
+DMG checksum before submitting it.
 
 ## Post-release
 

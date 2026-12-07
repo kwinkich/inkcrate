@@ -205,6 +205,10 @@ public struct TrackMetadata: Sendable, Equatable {
     public var discNo: Int?
     public var year: Int?
     public var genre: String?
+    public var sortTitle: String?
+    public var sortArtist: String?
+    public var sortAlbumArtist: String?
+    public var sortAlbum: String?
     public var durationMs: Int64?
     public var bitrate: Int?
     public var sampleRate: Int?
@@ -220,6 +224,10 @@ public struct TrackMetadata: Sendable, Equatable {
         discNo: Int? = nil,
         year: Int? = nil,
         genre: String? = nil,
+        sortTitle: String? = nil,
+        sortArtist: String? = nil,
+        sortAlbumArtist: String? = nil,
+        sortAlbum: String? = nil,
         durationMs: Int64? = nil,
         bitrate: Int? = nil,
         sampleRate: Int? = nil,
@@ -234,6 +242,10 @@ public struct TrackMetadata: Sendable, Equatable {
         self.discNo = discNo
         self.year = year
         self.genre = genre
+        self.sortTitle = sortTitle
+        self.sortArtist = sortArtist
+        self.sortAlbumArtist = sortAlbumArtist
+        self.sortAlbum = sortAlbum
         self.durationMs = durationMs
         self.bitrate = bitrate
         self.sampleRate = sampleRate
@@ -266,6 +278,10 @@ public struct ScannedTrack: Sendable, Equatable {
     public var discNo: Int?
     public var year: Int?
     public var genre: String?
+    public var sortTitle: String?
+    public var sortArtist: String?
+    public var sortAlbumArtist: String?
+    public var sortAlbum: String?
     public var durationMs: Int64?
     public var format: String
     public var bitrate: Int?
@@ -285,6 +301,10 @@ public struct ScannedTrack: Sendable, Equatable {
         discNo: Int?,
         year: Int?,
         genre: String?,
+        sortTitle: String? = nil,
+        sortArtist: String? = nil,
+        sortAlbumArtist: String? = nil,
+        sortAlbum: String? = nil,
         durationMs: Int64?,
         format: String,
         bitrate: Int?,
@@ -303,6 +323,10 @@ public struct ScannedTrack: Sendable, Equatable {
         self.discNo = discNo
         self.year = year
         self.genre = genre
+        self.sortTitle = sortTitle
+        self.sortArtist = sortArtist
+        self.sortAlbumArtist = sortAlbumArtist
+        self.sortAlbum = sortAlbum
         self.durationMs = durationMs
         self.format = format
         self.bitrate = bitrate

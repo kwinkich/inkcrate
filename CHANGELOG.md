@@ -24,6 +24,10 @@ All notable changes to Inkcrate are recorded here. The format follows
 - Playlist delete confirmation and a Recently played list.
 - Command palette matches albums and playlists as well as tracks.
 - Duplicate tracks are marked in the album list and never deleted.
+- Sort-artist and sort-album tags override shelf order; articles are still ignored.
+- Multi-disc albums show disc headings.
+- Reduce Motion is treated as quiet mode.
+- Homebrew cask template in `packaging/inkcrate.rb` (checksum filled at release).
 - Playback queue with repeat, shuffle, play-next, and gapless enqueue support.
 - SFBAudioEngine adapter behind a `PlaybackEngine` protocol.
 - System media keys and Control Center metadata through `MPRemoteCommandCenter`.

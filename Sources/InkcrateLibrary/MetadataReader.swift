@@ -106,6 +106,22 @@ public struct AVMetadataReader: MetadataReading, Sendable {
                 metadata.discNo = Self.number(from: try await item.load(.stringValue))
                 continue
             }
+            if metadata.sortArtist == nil, Self.matches(identifier, Self.sortArtistKeys) {
+                metadata.sortArtist = try await item.load(.stringValue)
+                continue
+            }
+            if metadata.sortAlbumArtist == nil, Self.matches(identifier, Self.sortAlbumArtistKeys) {
+                metadata.sortAlbumArtist = try await item.load(.stringValue)
+                continue
+            }
+            if metadata.sortAlbum == nil, Self.matches(identifier, Self.sortAlbumKeys) {
+                metadata.sortAlbum = try await item.load(.stringValue)
+                continue
+            }
+            if metadata.sortTitle == nil, Self.matches(identifier, Self.sortTitleKeys) {
+                metadata.sortTitle = try await item.load(.stringValue)
+                continue
+            }
             if metadata.year == nil,
                common == .commonKeyCreationDate || Self.dateIdentifiers.contains(identifier) {
                 metadata.year = Self.year(from: try await item.load(.stringValue))
@@ -155,6 +171,27 @@ public struct AVMetadataReader: MetadataReading, Sendable {
         .iTunesMetadataArtist,
         .quickTimeMetadataArtist,
     ]
+
+    /// ID3 sort frames plus the iTunes atoms (`soar`, `soaa`, `soal`, `sonm`).
+    /// This SDK does not expose the iTunes sort atoms as typed identifiers.
+    private static let sortArtistKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataPerformerSortOrder.rawValue, "soar",
+    ]
+    private static let sortAlbumArtistKeys: Set<String> = ["soaa"]
+    private static let sortAlbumKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataAlbumSortOrder.rawValue, "soal",
+    ]
+    private static let sortTitleKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataTitleSortOrder.rawValue, "sonm",
+    ]
+
+    private static func matches(_ identifier: AVMetadataIdentifier?, _ keys: Set<String>) -> Bool {
+        guard let raw = identifier?.rawValue else { return false }
+        let lowered = raw.lowercased()
+        if keys.contains(where: { $0.lowercased() == lowered }) { return true }
+        guard let leaf = lowered.split(separator: "/").last else { return false }
+        return keys.contains(where: { $0.lowercased() == leaf })
+    }
 
     private static let albumArtistIdentifiers: Set<AVMetadataIdentifier?> = [
         .id3MetadataBand,
