@@ -9,6 +9,7 @@ struct PlaylistsView: View {
     @State private var newName = ""
     @State private var renaming: PlaylistSummary?
     @State private var renameText = ""
+    @State private var pendingDelete: PlaylistSummary?
 
     var body: some View {
         if let playlist = model.selectedPlaylist, model.section == .playlists {
@@ -43,6 +44,32 @@ struct PlaylistsView: View {
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
+                if !model.recentTracks.isEmpty {
+                    SectionLabel("Recently played")
+                    VStack(spacing: 1) {
+                        ForEach(model.recentTracks.prefix(8)) { hit in
+                            Button {
+                                model.play(hit: hit)
+                            } label: {
+                                HStack {
+                                    Text(hit.title)
+                                        .font(.system(size: 12, design: .monospaced))
+                                        .foregroundStyle(theme.ink)
+                                    Spacer()
+                                    Text(hit.artist)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(theme.muted)
+                                }
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Rule()
+                }
+
                 if model.playlists.isEmpty {
                     Text("No playlists yet. Create one, then add albums or tracks from their context menus or the album screen.")
                         .font(.system(size: 11, design: .monospaced))
@@ -62,6 +89,24 @@ struct PlaylistsView: View {
         .background(theme.background)
         .sheet(item: $renaming) { target in
             editSheet(target)
+        }
+        .confirmationDialog(
+            "Delete “\(pendingDelete?.name ?? "playlist")”?",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                if let pendingDelete {
+                    model.deletePlaylist(pendingDelete)
+                }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("Tracks stay in the library. This only removes the playlist.")
         }
     }
 
@@ -98,7 +143,7 @@ struct PlaylistsView: View {
                     renameText = playlist.name
                 }
                 Divider()
-                Button("Delete", role: .destructive) { model.deletePlaylist(playlist) }
+                Button("Delete", role: .destructive) { pendingDelete = playlist }
             } label: {
                 Text("···")
                     .font(.system(size: 12, design: .monospaced))

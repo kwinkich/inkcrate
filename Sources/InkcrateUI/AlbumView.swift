@@ -29,6 +29,12 @@ struct TrackListRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 20)
+                if track.isDuplicate {
+                    Text("DUP")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(theme.muted)
+                }
                 if track.unavailable {
                     Text("MISSING")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))

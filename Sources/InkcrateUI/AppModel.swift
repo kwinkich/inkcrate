@@ -6,6 +6,20 @@ import InkcratePlayback
 import SwiftUI
 import UniformTypeIdentifiers
 
+public enum PaletteItem: Identifiable, Equatable, Sendable {
+    case track(SearchHit)
+    case album(AlbumSummary)
+    case playlist(PlaylistSummary)
+
+    public var id: String {
+        switch self {
+        case .track(let hit): "track-\(hit.id)"
+        case .album(let album): "album-\(album.id)"
+        case .playlist(let playlist): "playlist-\(playlist.id)"
+        }
+    }
+}
+
 public struct ArtistGroup: Identifiable, Sendable {
     public let id: String
     public let artist: String
@@ -74,6 +88,8 @@ public final class AppModel: ObservableObject {
         didSet { scheduleSearch() }
     }
     @Published public private(set) var paletteHits: [SearchHit] = []
+    @Published public private(set) var paletteItems: [PaletteItem] = []
+    @Published public private(set) var recentTracks: [SearchHit] = []
     @Published public var paletteIndex = 0
     @Published public var themeName: ThemeName = .system {
         didSet { UserDefaults.standard.set(themeName.rawValue, forKey: ThemeName.storageKey) }
@@ -98,6 +114,8 @@ public final class AppModel: ObservableObject {
     private var pendingWatchScan = false
     private var scanRequested = false
     private var isShutDown = false
+    private var countedPlays: Set<Int64> = []
+    private var didRestoreSession = false
 
     public init() {
         let defaults = UserDefaults.standard
@@ -114,7 +132,13 @@ public final class AppModel: ObservableObject {
             guard let self else { return nil }
             return await self.artworkData(hash)
         }
+        if let raw = defaults.string(forKey: "playback.repeat"),
+           let mode = RepeatMode(rawValue: raw) {
+            player.setRepeatMode(mode)
+        }
+        player.setShuffled(defaults.bool(forKey: "playback.shuffle"))
         Task { await bootstrap() }
+        Task { await watchPlayback() }
     }
 
     // MARK: - Bootstrapping
@@ -135,6 +159,7 @@ public final class AppModel: ObservableObject {
             if let existing = try await db.folders().first {
                 await adopt(folder: existing, rescanIfEmpty: true)
             }
+            await restoreSessionIfNeeded()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -336,6 +361,7 @@ public final class AppModel: ObservableObject {
         do {
             albums = try await database.albums()
             playlists = try await database.playlists()
+            recentTracks = (try? await database.recentTracks(limit: 20)) ?? []
             if let selectedAlbum, let updated = albums.first(where: { $0.id == selectedAlbum.id }) {
                 self.selectedAlbum = updated
                 albumTracks = try await database.albumTracks(albumID: updated.id)
@@ -444,7 +470,6 @@ public final class AppModel: ObservableObject {
                 artHash: hit.artHash
             )
             player.play(items: [item], startingAt: 0)
-            try? await database.recordPlay(trackID: track.id)
         }
     }
 
@@ -477,10 +502,6 @@ public final class AppModel: ObservableObject {
             return
         }
         player.play(items: items, startingAt: start ?? 0)
-        if let database {
-            let trackID = items[start ?? 0].trackID
-            Task { try? await database.recordPlay(trackID: trackID) }
-        }
     }
 
     // MARK: - Playlists
@@ -621,19 +642,28 @@ public final class AppModel: ObservableObject {
         showPalette = false
         paletteQuery = ""
         paletteHits = []
+        paletteItems = []
         paletteIndex = 0
     }
 
     public func movePalette(by delta: Int) {
-        guard !paletteHits.isEmpty else { return }
-        paletteIndex = min(max(paletteIndex + delta, 0), paletteHits.count - 1)
+        guard !paletteItems.isEmpty else { return }
+        paletteIndex = min(max(paletteIndex + delta, 0), paletteItems.count - 1)
     }
 
     public func submitPalette() {
-        guard paletteHits.indices.contains(paletteIndex) else { return }
-        let hit = paletteHits[paletteIndex]
+        guard paletteItems.indices.contains(paletteIndex) else { return }
+        let item = paletteItems[paletteIndex]
         closePalette()
-        play(hit: hit)
+        switch item {
+        case .track(let hit):
+            play(hit: hit)
+        case .album(let album):
+            open(album)
+        case .playlist(let playlist):
+            section = .playlists
+            open(playlist)
+        }
     }
 
     private func scheduleSearch(immediate: Bool = false) {
@@ -652,9 +682,23 @@ public final class AppModel: ObservableObject {
         guard let database else { return }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            paletteHits = (try? await database.recentTracks(limit: 20)) ?? []
+            let recent = (try? await database.recentTracks(limit: 20)) ?? []
+            paletteHits = recent
+            paletteItems = recent.map(PaletteItem.track)
         } else {
-            paletteHits = (try? await database.searchTracks(trimmed)) ?? []
+            let tracks = (try? await database.searchTracks(trimmed)) ?? []
+            paletteHits = tracks
+            let needle = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            func matches(_ value: String) -> Bool {
+                value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                    .contains(needle)
+            }
+            var items: [PaletteItem] = albums.filter { matches($0.title) || matches($0.artist) }
+                .prefix(12)
+                .map(PaletteItem.album)
+            items.append(contentsOf: playlists.filter { matches($0.name) }.prefix(8).map(PaletteItem.playlist))
+            items.append(contentsOf: tracks.map(PaletteItem.track))
+            paletteItems = Array(items.prefix(Limits.maxSearchResults))
         }
         paletteIndex = 0
     }
@@ -692,6 +736,66 @@ public final class AppModel: ObservableObject {
 
     public func theme(for scheme: ColorScheme) -> InkcrateTheme {
         .tokens(for: themeName, scheme: scheme)
+    }
+
+    public func adoptDropped(_ rawURL: URL) {
+        var url = rawURL
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue {
+            url = url.deletingLastPathComponent()
+        }
+        Task { await adoptNew(url) }
+    }
+
+    private func watchPlayback() async {
+        while !isShutDown {
+            try? await Task.sleep(for: .seconds(1))
+            guard !isShutDown else { return }
+            notePlayProgress()
+            persistSession()
+        }
+    }
+
+    private func notePlayProgress() {
+        guard let item = player.current, let database else { return }
+        guard !countedPlays.contains(item.trackID) else { return }
+        guard Format.countsAsPlay(position: player.position, duration: item.duration) else { return }
+        countedPlays.insert(item.trackID)
+        Task { try? await database.recordPlay(trackID: item.trackID) }
+    }
+
+    private func persistSession() {
+        let defaults = UserDefaults.standard
+        defaults.set(player.repeatMode.rawValue, forKey: "playback.repeat")
+        defaults.set(player.isShuffled, forKey: "playback.shuffle")
+        defaults.set(player.volume, forKey: "playback.volume")
+        if let current = player.current {
+            defaults.set(current.trackID, forKey: "playback.trackID")
+            defaults.set(player.position, forKey: "playback.position")
+        }
+    }
+
+    private func restoreSessionIfNeeded() async {
+        guard !didRestoreSession, let database, let rootURL else { return }
+        didRestoreSession = true
+        let defaults = UserDefaults.standard
+        let trackID = defaults.object(forKey: "playback.trackID") as? Int64
+            ?? Int64(defaults.integer(forKey: "playback.trackID"))
+        guard trackID > 0,
+              let track = try? await database.track(id: trackID),
+              !track.unavailable,
+              let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL),
+              FileManager.default.fileExists(atPath: url.path) else { return }
+        let item = QueueItem(
+            trackID: track.id,
+            url: url,
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            durationMs: track.durationMs,
+            artHash: nil
+        )
+        player.restorePaused(item, at: defaults.double(forKey: "playback.position"))
     }
 
     public func shutdown() {

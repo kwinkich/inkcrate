@@ -10,7 +10,7 @@
 
 ## Current automated coverage
 
-`bash scripts/test.sh` runs 40 Swift Testing tests in 14 suites:
+`bash scripts/test.sh` runs 41 Swift Testing tests in 15 suites:
 
 | Suite | Covers |
 | --- | --- |
@@ -25,6 +25,7 @@
 | `ArtworkStoreTests` | hash storage, invalid image rejection, traversal in hash |
 | `LibraryDatabaseTests` | upsert, FTS search, reconciliation, playlist ordering |
 | `RealAudioTests` | real WAV duration, sample rate, channels, scanner indexing |
+| `FolderCoverTests` | sibling `cover.jpg` becomes the album art hash |
 | `ScannerTests` | full scan, rescan skip, missing-file reconciliation, 5,000-track batch scan |
 | `FolderWatcherTests` | FSEvents start, change delivery, idempotent stop |
 | `QueueTests` | advance, repeat, shuffle, go-back, play-next, peek |

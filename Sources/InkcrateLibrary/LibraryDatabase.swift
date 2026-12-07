@@ -172,7 +172,7 @@ public struct LibraryDatabase: Sendable {
                 sql: """
                 SELECT t.id, t.album_id, t.title, ar.name AS artist, al.title AS album,
                        t.track_no, t.disc_no, COALESCE(t.duration_ms, 0) AS duration_ms,
-                       t.format, t.path, t.unavailable
+                       t.format, t.path, t.unavailable, t.duplicate_of
                 FROM tracks t
                 JOIN artists ar ON ar.id = t.artist_id
                 JOIN albums al ON al.id = t.album_id
@@ -191,7 +191,7 @@ public struct LibraryDatabase: Sendable {
                 sql: """
                 SELECT t.id, t.album_id, t.title, ar.name AS artist, al.title AS album,
                        t.track_no, t.disc_no, COALESCE(t.duration_ms, 0) AS duration_ms,
-                       t.format, t.path, t.unavailable
+                       t.format, t.path, t.unavailable, t.duplicate_of
                 FROM tracks t
                 JOIN artists ar ON ar.id = t.artist_id
                 JOIN albums al ON al.id = t.album_id
@@ -506,7 +506,7 @@ public struct LibraryDatabase: Sendable {
                 sql: """
                 SELECT t.id, t.album_id, t.title, ar.name AS artist, al.title AS album,
                        t.track_no, t.disc_no, COALESCE(t.duration_ms, 0) AS duration_ms,
-                       t.format, t.path, t.unavailable
+                       t.format, t.path, t.unavailable, t.duplicate_of
                 FROM playlist_items i
                 JOIN tracks t ON t.id = i.track_id
                 JOIN artists ar ON ar.id = t.artist_id
@@ -650,7 +650,8 @@ public struct LibraryDatabase: Sendable {
             durationMs: row["duration_ms"],
             format: row["format"],
             relativePath: row["path"],
-            unavailable: row["unavailable"]
+            unavailable: row["unavailable"],
+            isDuplicate: row["duplicate_of"] != nil
         )
     }
 

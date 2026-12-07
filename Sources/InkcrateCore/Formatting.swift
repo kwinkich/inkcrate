@@ -47,6 +47,11 @@ public enum Format {
         return String(format: "%02d", track)
     }
 
+    /// A play counts once the listener has heard at least half the track.
+    public static func countsAsPlay(position: TimeInterval, duration: TimeInterval) -> Bool {
+        duration > 0 && position >= duration * 0.5
+    }
+
     public static func year(_ value: Int?) -> String {
         guard let value, (1_000...9_999).contains(value) else { return "—" }
         return String(value)

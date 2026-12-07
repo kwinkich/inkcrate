@@ -8,6 +8,7 @@ public actor LibraryScanner {
     private let database: LibraryDatabase
     private let artwork: ArtworkStore
     private let reader: any MetadataReading
+    private var folderArtCache: [String: String] = [:]
 
     public init(
         database: LibraryDatabase,
@@ -25,6 +26,7 @@ public actor LibraryScanner {
         onProgress: @Sendable @escaping (ScanProgress) -> Void = { _ in }
     ) async throws -> ScanReport {
         let started = Date()
+        folderArtCache.removeAll()
         var report = ScanReport()
 
         onProgress(ScanProgress(phase: .walking, filesSeen: 0, filesIndexed: 0, filesSkipped: 0, filesFailed: 0))
@@ -173,7 +175,11 @@ public actor LibraryScanner {
 
             while let track = await group.next() {
                 inFlight -= 1
-                if let track {
+                if var track {
+                    if track.artHash == nil,
+                       let source = chunk.first(where: { $0.relativePath == track.relativePath }) {
+                        track.artHash = await folderArtwork(beside: source.url)
+                    }
                     result.tracks.append(track)
                 } else {
                     result.failed += 1
@@ -194,6 +200,37 @@ public actor LibraryScanner {
             }
         }
         return result
+    }
+
+    /// Looks for `cover.jpg` / `folder.jpg` (and png/jpeg variants) next to the
+    /// audio file. The result is cached per directory so a 12-track album reads
+    /// the image once. Only files inside the already-validated scan root are
+    /// candidates, because the walker never yields a file outside it.
+    private func folderArtwork(beside file: URL) async -> String? {
+        let directory = file.deletingLastPathComponent()
+        let key = directory.path
+        if let cached = folderArtCache[key] {
+            return cached.isEmpty ? nil : cached
+        }
+        let names = [
+            "cover.jpg", "cover.jpeg", "cover.png",
+            "folder.jpg", "folder.jpeg", "folder.png",
+            "Cover.jpg", "Folder.jpg", "front.jpg",
+        ]
+        for name in names {
+            let url = directory.appendingPathComponent(name)
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true,
+                  let size = values.fileSize,
+                  size > 0,
+                  size <= Limits.maxArtworkBytes,
+                  let data = try? Data(contentsOf: url, options: [.mappedIfSafe]),
+                  let hash = try? await artwork.store(data) else { continue }
+            folderArtCache[key] = hash
+            return hash
+        }
+        folderArtCache[key] = ""
+        return nil
     }
 
     private static func makeTrack(

@@ -32,7 +32,7 @@ struct CommandPaletteView: View {
 
                 Rule()
 
-                if model.paletteHits.isEmpty {
+                if model.paletteItems.isEmpty {
                     VStack(spacing: 6) {
                         Text(model.paletteQuery.trimmingCharacters(in: .whitespaces).isEmpty
                              ? "Type to search your library"
@@ -49,18 +49,18 @@ struct CommandPaletteView: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 1) {
-                                ForEach(Array(model.paletteHits.enumerated()), id: \.element.id) { index, hit in
-                                    hitRow(hit, index: index)
-                                        .id(hit.id)
+                                ForEach(Array(model.paletteItems.enumerated()), id: \.element.id) { index, item in
+                                    itemRow(item, index: index)
+                                        .id(item.id)
                                 }
                             }
                             .padding(.vertical, 6)
                         }
                         .frame(maxHeight: 320)
                         .onChange(of: model.paletteIndex) { _, newValue in
-                            if model.paletteHits.indices.contains(newValue) {
+                            if model.paletteItems.indices.contains(newValue) {
                                 withAnimation(.easeOut(duration: 0.1)) {
-                                    proxy.scrollTo(model.paletteHits[newValue].id, anchor: .center)
+                                    proxy.scrollTo(model.paletteItems[newValue].id, anchor: .center)
                                 }
                             }
                         }
@@ -73,7 +73,7 @@ struct CommandPaletteView: View {
                     hint("↵", "play")
                     hint("esc", "close")
                     Spacer()
-                    Text("\(model.paletteHits.count) results")
+                    Text("\(model.paletteItems.count) results")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundStyle(theme.muted)
                 }
@@ -89,7 +89,33 @@ struct CommandPaletteView: View {
         .transition(.opacity)
     }
 
-    private func hitRow(_ hit: SearchHit, index: Int) -> some View {
+    @ViewBuilder
+    private func itemRow(_ item: PaletteItem, index: Int) -> some View {
+        switch item {
+        case .track(let hit):
+            hitRow(hit, index: index, kind: "TRACK")
+        case .album(let album):
+            labelledRow(
+                index: index,
+                kind: "ALBUM",
+                title: album.title,
+                subtitle: album.artist,
+                artHash: album.artHash,
+                seed: "\(album.artist)|\(album.title)"
+            )
+        case .playlist(let playlist):
+            labelledRow(
+                index: index,
+                kind: "LIST",
+                title: playlist.name,
+                subtitle: Format.count(playlist.trackCount, singular: "track", plural: "tracks"),
+                artHash: nil,
+                seed: playlist.name
+            )
+        }
+    }
+
+    private func hitRow(_ hit: SearchHit, index: Int, kind: String) -> some View {
         let selected = index == model.paletteIndex
         return Button {
             model.paletteIndex = index
@@ -108,7 +134,9 @@ struct CommandPaletteView: View {
                         .foregroundStyle(theme.muted)
                         .lineLimit(1)
                 }
-                Spacer()
+                Text(kind)
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(theme.muted)
                 Text(Format.duration(Double(hit.durationMs) / 1_000))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(theme.muted)
@@ -121,6 +149,45 @@ struct CommandPaletteView: View {
                     .fill(selected ? theme.accent : .clear)
                     .frame(width: 2)
             }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func labelledRow(
+        index: Int,
+        kind: String,
+        title: String,
+        subtitle: String,
+        artHash: String?,
+        seed: String
+    ) -> some View {
+        let selected = index == model.paletteIndex
+        return Button {
+            model.paletteIndex = index
+            model.submitPalette()
+        } label: {
+            HStack(spacing: 12) {
+                AlbumCoverView(artHash: artHash, seed: seed)
+                    .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(theme.ink)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(theme.muted)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(kind)
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(theme.muted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(selected ? theme.raised : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

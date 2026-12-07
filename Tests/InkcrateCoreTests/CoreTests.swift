@@ -106,6 +106,9 @@ struct SortAndFormatTests {
         #expect(Format.duration(nil) == "—")
         #expect(Format.duration(65) == "1:05")
         #expect(Format.duration(3_725) == "1:02:05")
+        #expect(!Format.countsAsPlay(position: 29, duration: 60))
+        #expect(Format.countsAsPlay(position: 30, duration: 60))
+        #expect(!Format.countsAsPlay(position: 10, duration: 0))
         #expect(Format.trackNumber(disc: 2, track: 3) == "2.03")
         #expect(Format.trackNumber(disc: 1, track: 3) == "03")
     }

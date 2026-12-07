@@ -123,6 +123,27 @@ public final class PlayerModel: ObservableObject {
         play(items: [item], startingAt: 0)
     }
 
+    /// Reloads the last track without starting playback. Used on launch so a
+    /// restored session does not surprise the listener with sound.
+    public func restorePaused(_ item: QueueItem, at seconds: TimeInterval) {
+        queue.set(items: [item], startingAt: 0)
+        do {
+            try engine.play(url: item.url)
+            engine.pause()
+            let target = max(0, seconds)
+            engine.seek(to: target)
+            position = target
+            duration = item.duration
+            isPlaying = false
+            lastError = nil
+            scheduled.removeAll()
+            lastEnqueuedID = nil
+        } catch {
+            isPlaying = false
+            lastError = error.localizedDescription
+        }
+    }
+
     public func enqueueNext(_ item: QueueItem) {
         queue.insertNext(item)
     }

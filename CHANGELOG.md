@@ -17,6 +17,13 @@ All notable changes to Inkcrate are recorded here. The format follows
   reporting.
 - FSEvents folder watching with a one-second debounce; new and removed files
   appear without a manual rescan.
+- Folder covers (`cover.jpg`, `folder.jpg`, and png/jpeg variants).
+- Play count increments only after half the track has played.
+- Session restore of the last track, position, repeat, and shuffle.
+- Drag a folder onto the window to choose the library.
+- Playlist delete confirmation and a Recently played list.
+- Command palette matches albums and playlists as well as tracks.
+- Duplicate tracks are marked in the album list and never deleted.
 - Playback queue with repeat, shuffle, play-next, and gapless enqueue support.
 - SFBAudioEngine adapter behind a `PlaybackEngine` protocol.
 - System media keys and Control Center metadata through `MPRemoteCommandCenter`.

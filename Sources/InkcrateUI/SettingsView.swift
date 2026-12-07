@@ -103,9 +103,10 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     infoRow("Version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
                     infoRow("License", "MIT")
-                    infoRow("Network", "none — no analytics, no crash reporting, no update checks")
+                    infoRow("Network", "none — no analytics, no crash reporting, no automatic checks")
                     infoRow("Files", "read in place, never copied or modified")
                     Link("Project homepage", destination: URL(string: "https://github.com/kwinkich/inkcrate")!)
+                    Link("Releases", destination: URL(string: "https://github.com/kwinkich/inkcrate/releases")!)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(theme.accent)
                         .padding(.top, 2)

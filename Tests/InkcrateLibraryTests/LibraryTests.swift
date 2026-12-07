@@ -335,6 +335,42 @@ struct RealAudioTests {
     }
 }
 
+struct FolderCoverTests {
+    @Test func usesSiblingCoverImage() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let music = root.appendingPathComponent("Music", isDirectory: true)
+        try write("Band/Album/01 - One.flac", in: music)
+        let cover = music.appendingPathComponent("Band/Album/cover.jpg")
+        try pngData().write(to: cover)
+
+        let db = try LibraryDatabase(path: root.appendingPathComponent("library.sqlite"))
+        try await db.saveFolder(FolderRef(id: "root", path: music.path))
+        let artwork = try ArtworkStore(directory: root.appendingPathComponent("art"))
+        let scanner = LibraryScanner(database: db, artwork: artwork, reader: PathOnlyMetadataReader())
+        let report = try await scanner.scan(root: music, folderID: "root")
+        #expect(report.added == 1)
+        let albums = try await db.albums()
+        #expect(albums.count == 1)
+        #expect(albums[0].artHash?.count == 64)
+    }
+
+    private func pngData() throws -> Data {
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let context = CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let image = context.makeImage() else { throw InkcrateError.invalidImage }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
+            throw InkcrateError.invalidImage
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw InkcrateError.invalidImage }
+        return data as Data
+    }
+}
+
 struct ScannerTests {
     @Test func scansRescansAndReconciles() async throws {
         let root = try temporaryDirectory()

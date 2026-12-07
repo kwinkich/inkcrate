@@ -58,6 +58,7 @@ public struct TrackSummary: Identifiable, Sendable, Equatable {
     public let format: String
     public let relativePath: String
     public let unavailable: Bool
+    public let isDuplicate: Bool
 
     public init(
         id: Int64,
@@ -70,7 +71,8 @@ public struct TrackSummary: Identifiable, Sendable, Equatable {
         durationMs: Int64,
         format: String,
         relativePath: String,
-        unavailable: Bool
+        unavailable: Bool,
+        isDuplicate: Bool = false
     ) {
         self.id = id
         self.albumID = albumID
@@ -83,6 +85,7 @@ public struct TrackSummary: Identifiable, Sendable, Equatable {
         self.format = format
         self.relativePath = relativePath
         self.unavailable = unavailable
+        self.isDuplicate = isDuplicate
     }
 
     public var duration: TimeInterval { Double(durationMs) / 1_000 }

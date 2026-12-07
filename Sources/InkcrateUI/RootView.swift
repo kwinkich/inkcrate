@@ -1,6 +1,7 @@
 import AppKit
 import InkcrateCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 public struct RootView: View {
     @EnvironmentObject private var model: AppModel
@@ -68,6 +69,16 @@ public struct RootView: View {
         }
         .onChange(of: model.quietMode) { _, quiet in
             panel.refreshTheme(theme, quiet: quiet)
+        }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url else { return }
+                Task { @MainActor in
+                    model.adoptDropped(url)
+                }
+            }
+            return true
         }
     }
 
