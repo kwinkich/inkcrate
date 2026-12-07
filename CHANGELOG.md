@@ -27,6 +27,8 @@ All notable changes to Inkcrate are recorded here. The format follows
 - Playlist playback and session restore keep the album cover.
 - The volume slider follows the pointer while dragging. It used to stay put
   and jump when the gesture ended, because every tick rebuilt the window.
+- Playing a track with cover art no longer crashes. Control Center was asking
+  for the image off the main thread, and the artwork callback was isolated to it.
 
 ### Added
 

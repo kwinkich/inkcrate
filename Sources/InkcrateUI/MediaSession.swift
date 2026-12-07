@@ -133,10 +133,19 @@ final class MediaSession {
                   let data,
                   let image = NSImage(data: data) else { return }
             guard self.player.current?.artHash == hash else { return }
-            let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            // MediaPlayer calls the artwork handler on its own queue. A closure
+            // formed here would be main-actor isolated and that call traps.
+            let artwork = Self.nowPlayingArtwork(image, pointSize: image.size)
             var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
             info[MPMediaItemPropertyArtwork] = artwork
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         }
+    }
+
+    /// Builds artwork whose request handler is not main-actor isolated.
+    /// `MPNowPlayingInfoCenter` invokes it on `accessQueue` to encode a JPEG.
+    nonisolated private static func nowPlayingArtwork(_ image: NSImage, pointSize: CGSize) -> MPMediaItemArtwork {
+        nonisolated(unsafe) let image = image
+        return MPMediaItemArtwork(boundsSize: pointSize) { _ in image }
     }
 }
