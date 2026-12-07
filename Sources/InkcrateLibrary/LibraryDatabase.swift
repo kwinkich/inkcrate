@@ -20,6 +20,11 @@ public struct LibraryDatabase: Sendable {
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
         )
+        // `attributes` only applies on creation; tighten an existing directory.
+        try? fileManager.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directory.path
+        )
         return directory.appendingPathComponent("library.sqlite", isDirectory: false)
     }
 
@@ -29,6 +34,10 @@ public struct LibraryDatabase: Sendable {
             at: directory,
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
+        )
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directory.path
         )
 
         var configuration = Configuration()

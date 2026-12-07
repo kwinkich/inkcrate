@@ -33,7 +33,9 @@ fi
 # SwiftPM occasionally fails to load the Testing macro plugin during an
 # incremental rebuild. Re-running picks it up.
 for attempt in 1 2 3; do
-    if swift test --build-system native "${extra[@]}" "$@"; then
+    # macOS ships Bash 3.2, where expanding an empty array under `set -u`
+    # aborts. The `+` form expands to nothing when the array is empty.
+    if swift test --build-system native ${extra[@]+"${extra[@]}"} "$@"; then
         exit 0
     fi
     if [[ "$attempt" -lt 3 ]]; then

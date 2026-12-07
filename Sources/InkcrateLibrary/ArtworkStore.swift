@@ -17,6 +17,10 @@ public actor ArtworkStore {
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700]
         )
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: directory.path
+        )
         cache.countLimit = 96
         cache.totalCostLimit = 24 * 1_024 * 1_024
     }

@@ -1,5 +1,8 @@
 # Inkcrate
 
+[![CI](https://github.com/kwinkich/inkcrate/actions/workflows/ci.yml/badge.svg)](https://github.com/kwinkich/inkcrate/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
+
 A local-first music player for macOS. Your files stay where they are; the
 library is an index, not a copy. No account, no cloud, no telemetry, no
 network access compiled into the app.

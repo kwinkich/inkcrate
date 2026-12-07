@@ -34,10 +34,10 @@ build_architecture() {
     local architecture="$1"
     swift build --build-system native -c release --arch "$architecture" \
         -Xswiftc -target -Xswiftc "${architecture}-apple-macosx${minimum_os}" \
-        "${extra[@]}" >&2
+        ${extra[@]+"${extra[@]}"} >&2
     swift build --build-system native -c release --arch "$architecture" \
         -Xswiftc -target -Xswiftc "${architecture}-apple-macosx${minimum_os}" \
-        "${extra[@]}" --show-bin-path
+        ${extra[@]+"${extra[@]}"} --show-bin-path
 }
 
 printf 'Building arm64…\n' >&2

@@ -153,7 +153,9 @@ public final class PlayerModel: ObservableObject {
     private func scheduleNext() {
         guard let base = lastEnqueuedID ?? queue.current?.queueID else { return }
         guard let next = queue.peek(after: base, automatic: true) else { return }
-        if scheduled.contains(next.queueID), next.queueID != base { return }
+        // Avoid enqueueing the same item twice; repeat-one still gets one
+        // look-ahead copy, but decoding callbacks cannot grow the queue.
+        if scheduled.contains(next.queueID) { return }
         do {
             try engine.enqueue(url: next.url)
             lastEnqueuedID = next.queueID
