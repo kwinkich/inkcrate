@@ -84,7 +84,7 @@ public struct AVMetadataReader: MetadataReading, Sendable {
                 metadata.artist = try await item.load(.stringValue)
                 continue
             }
-            if metadata.albumArtist == nil, Self.albumArtistIdentifiers.contains(identifier) {
+            if metadata.albumArtist == nil, Self.matches(identifier, Self.albumArtistKeys) {
                 metadata.albumArtist = try await item.load(.stringValue)
                 continue
             }
@@ -94,16 +94,16 @@ public struct AVMetadataReader: MetadataReading, Sendable {
                 continue
             }
             if metadata.genre == nil,
-               common == .commonKeyType || Self.genreIdentifiers.contains(identifier) {
+               common == .commonKeyType || Self.matches(identifier, Self.genreKeys) {
                 metadata.genre = try await item.load(.stringValue)
                 continue
             }
-            if metadata.trackNo == nil, Self.trackIdentifiers.contains(identifier) {
-                metadata.trackNo = Self.number(from: try await item.load(.stringValue))
+            if metadata.trackNo == nil, Self.matches(identifier, Self.trackKeys) {
+                metadata.trackNo = try await Self.number(from: item)
                 continue
             }
-            if metadata.discNo == nil, Self.discIdentifiers.contains(identifier) {
-                metadata.discNo = Self.number(from: try await item.load(.stringValue))
+            if metadata.discNo == nil, Self.matches(identifier, Self.discKeys) {
+                metadata.discNo = try await Self.number(from: item)
                 continue
             }
             if metadata.sortArtist == nil, Self.matches(identifier, Self.sortArtistKeys) {
@@ -123,7 +123,7 @@ public struct AVMetadataReader: MetadataReading, Sendable {
                 continue
             }
             if metadata.year == nil,
-               common == .commonKeyCreationDate || Self.dateIdentifiers.contains(identifier) {
+               common == .commonKeyCreationDate || Self.matches(identifier, Self.dateKeys) {
                 metadata.year = Self.year(from: try await item.load(.stringValue))
                 continue
             }
@@ -144,6 +144,28 @@ public struct AVMetadataReader: MetadataReading, Sendable {
         let digits = raw.drop(while: { !$0.isNumber }).prefix(while: \.isNumber)
         guard let value = Int(digits), value > 0 else { return nil }
         return value
+    }
+
+    /// Track and disc numbers arrive as text in ID3 and Vorbis comments, but as
+    /// `trkn`/`disk` binary atoms in MP4. Binary atoms store two big-endian
+    /// 16-bit numbers starting at byte 2: the index and the total.
+    private static func number(from item: AVMetadataItem) async throws -> Int? {
+        if let text = try? await item.load(.stringValue), let value = number(from: text) {
+            return value
+        }
+        if let data = try? await item.load(.dataValue) {
+            return index(fromBinaryAtom: data)
+        }
+        return nil
+    }
+
+    /// MP4 `trkn` and `disk` payloads are 8 bytes: two reserved bytes, the
+    /// index, the total, then two more reserved bytes.
+    static func index(fromBinaryAtom data: Data) -> Int? {
+        let bytes = [UInt8](data)
+        guard bytes.count >= 4 else { return nil }
+        let value = Int(bytes[2]) << 8 | Int(bytes[3])
+        return value > 0 ? value : nil
     }
 
     private static func year(from raw: String?) -> Int? {
@@ -175,14 +197,14 @@ public struct AVMetadataReader: MetadataReading, Sendable {
     /// ID3 sort frames plus the iTunes atoms (`soar`, `soaa`, `soal`, `sonm`).
     /// This SDK does not expose the iTunes sort atoms as typed identifiers.
     private static let sortArtistKeys: Set<String> = [
-        AVMetadataIdentifier.id3MetadataPerformerSortOrder.rawValue, "soar",
+        AVMetadataIdentifier.id3MetadataPerformerSortOrder.rawValue, "soar", "ARTISTSORT",
     ]
-    private static let sortAlbumArtistKeys: Set<String> = ["soaa"]
+    private static let sortAlbumArtistKeys: Set<String> = ["soaa", "ALBUMARTISTSORT"]
     private static let sortAlbumKeys: Set<String> = [
-        AVMetadataIdentifier.id3MetadataAlbumSortOrder.rawValue, "soal",
+        AVMetadataIdentifier.id3MetadataAlbumSortOrder.rawValue, "soal", "ALBUMSORT",
     ]
     private static let sortTitleKeys: Set<String> = [
-        AVMetadataIdentifier.id3MetadataTitleSortOrder.rawValue, "sonm",
+        AVMetadataIdentifier.id3MetadataTitleSortOrder.rawValue, "sonm", "TITLESORT",
     ]
 
     private static func matches(_ identifier: AVMetadataIdentifier?, _ keys: Set<String>) -> Bool {
@@ -193,9 +215,10 @@ public struct AVMetadataReader: MetadataReading, Sendable {
         return keys.contains(where: { $0.lowercased() == leaf })
     }
 
-    private static let albumArtistIdentifiers: Set<AVMetadataIdentifier?> = [
-        .id3MetadataBand,
-        .iTunesMetadataAlbumArtist,
+    private static let albumArtistKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataBand.rawValue,
+        AVMetadataIdentifier.iTunesMetadataAlbumArtist.rawValue,
+        "ALBUMARTIST", "albumartist", "ALBUM ARTIST", "aART",
     ]
 
     private static let albumIdentifiers: Set<AVMetadataIdentifier?> = [
@@ -204,27 +227,33 @@ public struct AVMetadataReader: MetadataReading, Sendable {
         .quickTimeMetadataAlbum,
     ]
 
-    private static let genreIdentifiers: Set<AVMetadataIdentifier?> = [
-        .id3MetadataContentType,
-        .iTunesMetadataUserGenre,
-        .quickTimeMetadataGenre,
+    private static let genreKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataContentType.rawValue,
+        AVMetadataIdentifier.iTunesMetadataUserGenre.rawValue,
+        AVMetadataIdentifier.quickTimeMetadataGenre.rawValue,
+        "GENRE",
     ]
 
-    private static let trackIdentifiers: Set<AVMetadataIdentifier?> = [
-        .id3MetadataTrackNumber,
-        .iTunesMetadataTrackNumber,
+    /// Vorbis comments (FLAC, OGG) surface as `vorb/TRACKNUMBER` and friends;
+    /// MP4 exposes `itsk/trkn` and `itsk/disk`; ID3 uses typed identifiers.
+    private static let trackKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataTrackNumber.rawValue,
+        AVMetadataIdentifier.iTunesMetadataTrackNumber.rawValue,
+        "TRACKNUMBER", "trkn",
     ]
 
-    private static let discIdentifiers: Set<AVMetadataIdentifier?> = [
-        .id3MetadataPartOfASet,
-        .iTunesMetadataDiscNumber,
+    private static let discKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataPartOfASet.rawValue,
+        AVMetadataIdentifier.iTunesMetadataDiscNumber.rawValue,
+        "DISCNUMBER", "disk",
     ]
 
-    private static let dateIdentifiers: Set<AVMetadataIdentifier?> = [
-        .id3MetadataYear,
-        .id3MetadataRecordingTime,
-        .iTunesMetadataReleaseDate,
-        .quickTimeMetadataCreationDate,
+    private static let dateKeys: Set<String> = [
+        AVMetadataIdentifier.id3MetadataYear.rawValue,
+        AVMetadataIdentifier.id3MetadataRecordingTime.rawValue,
+        AVMetadataIdentifier.iTunesMetadataReleaseDate.rawValue,
+        AVMetadataIdentifier.quickTimeMetadataCreationDate.rawValue,
+        "DATE", "YEAR",
     ]
 
     private static let artworkIdentifiers: Set<AVMetadataIdentifier?> = [

@@ -615,3 +615,13 @@ struct FolderWatcherTests {
         #expect(!watcher.isRunning)
     }
 }
+
+/// MP4 stores track and disc numbers as `trkn`/`disk` binary atoms instead of
+/// text, so the reader needs a binary path as well as the ID3/Vorbis one.
+struct MetadataAtomTests {
+    @Test func readsIndexFromBinaryAtom() {
+        #expect(AVMetadataReader.index(fromBinaryAtom: Data([0, 0, 0, 7, 0, 12, 0, 0])) == 7)
+        #expect(AVMetadataReader.index(fromBinaryAtom: Data([0, 0, 0, 0, 0, 12, 0, 0])) == nil)
+        #expect(AVMetadataReader.index(fromBinaryAtom: Data([0, 0])) == nil)
+    }
+}

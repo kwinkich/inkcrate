@@ -1,7 +1,7 @@
 # Third-party software
 
 Inkcrate is MIT licensed. It links the following dependencies through SwiftPM.
-Versions are the ones pinned in `Package.resolved` at the 0.1.0 development
+Versions are the ones pinned in `Package.resolved` at the 1.0.0 development
 snapshot.
 
 ## Direct dependencies

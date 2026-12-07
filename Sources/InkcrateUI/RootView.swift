@@ -32,6 +32,10 @@ public struct RootView: View {
         .background(theme.background)
         .environment(\.inkcrateTheme, theme)
         .environment(\.inkcrateQuietMode, model.quietMode || reduceMotion)
+        // Native controls (text fields, menus) draw with the window appearance,
+        // not the SwiftUI colours. Keep them in step with the chosen theme so a
+        // paper window on a dark Mac does not get white text and placeholders.
+        .preferredColorScheme(theme.isDark ? .dark : .light)
         .overlay {
             if model.showPalette {
                 CommandPaletteView()

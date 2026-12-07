@@ -191,22 +191,24 @@ public final class PlayerModel: ObservableObject {
     private func handle(_ event: PlaybackEvent) {
         switch event {
         case .started(let url):
-            if let url,
+            // A restored queue has already selected its track and seeked to
+            // the saved position. Only a start for a different item moves the
+            // queue and resets time; otherwise a late start event would undo
+            // the restore. Playback state comes from `stateChanged`.
+            if let url, queue.current?.url != url,
                let index = queue.items.firstIndex(where: { $0.url == url }) {
                 queue.select(index: index)
-                let item = queue.items[index]
-                duration = item.duration
+                duration = queue.items[index].duration
                 position = 0
             }
-            isPlaying = true
             scheduleNext()
         case .decodingCompleted:
             scheduleNext()
         case .stateChanged(let playing):
+            // The ticker and explicit seeks own `position`. Reading the engine
+            // here would clobber a restored seek, because a paused engine
+            // reports zero until rendering resumes.
             isPlaying = playing
-            if !playing {
-                position = engine.currentTime ?? position
-            }
         case .failed(let message):
             lastError = message
             isPlaying = false

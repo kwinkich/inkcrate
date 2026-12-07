@@ -1,6 +1,6 @@
 cask "inkcrate" do
-  version "0.1.0"
-  sha256 "REPLACE_AFTER_THE_TAGGED_RELEASE"
+  version "1.0.0"
+  sha256 "04e32e13d9095fd54203ae10090647233076fcde6e0e3510233c6e8f662c28ee"
 
   url "https://github.com/kwinkich/inkcrate/releases/download/v#{version}/Inkcrate-#{version}-universal.dmg"
   name "Inkcrate"

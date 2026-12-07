@@ -64,21 +64,27 @@ public final class SFBAudioPlayerEngine: NSObject, PlaybackEngine {
         get { player.volume }
         set { try? player.setVolume(min(max(newValue, 0), 1)) }
     }
+    /// Delivers engine events on the main actor in the same order the audio
+    /// engine produced them. `Task { @MainActor }` does not guarantee that
+    /// ordering, so a fast play→pause sequence (session restore) could report
+    /// "playing" last and leave the UI showing a pause button for a silent
+    /// player.
+    nonisolated private func deliver(_ event: PlaybackEvent) {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.onEvent?(event)
+            }
+        }
+    }
 }
 
 extension SFBAudioPlayerEngine: AudioPlayer.Delegate {
     nonisolated public func audioPlayer(_ audioPlayer: AudioPlayer, decodingComplete decoder: any PCMDecoding) {
-        let url = decoder.inputSource.url
-        Task { @MainActor [weak self] in
-            self?.onEvent?(.decodingCompleted(url))
-        }
+        deliver(.decodingCompleted(decoder.inputSource.url))
     }
 
     nonisolated public func audioPlayer(_ audioPlayer: AudioPlayer, nowPlayingChanged nowPlaying: (any PCMDecoding)?) {
-        let url = nowPlaying?.inputSource.url
-        Task { @MainActor [weak self] in
-            self?.onEvent?(.started(url))
-        }
+        deliver(.started(nowPlaying?.inputSource.url))
     }
 
     nonisolated public func audioPlayer(
@@ -91,16 +97,11 @@ extension SFBAudioPlayerEngine: AudioPlayer.Delegate {
         case .paused, .stopped: playing = false
         @unknown default: playing = false
         }
-        Task { @MainActor [weak self] in
-            self?.onEvent?(.stateChanged(isPlaying: playing))
-        }
+        deliver(.stateChanged(isPlaying: playing))
     }
 
     nonisolated public func audioPlayer(_ audioPlayer: AudioPlayer, encounteredError error: any Error) {
-        let message = error.localizedDescription
-        Task { @MainActor [weak self] in
-            self?.onEvent?(.failed(message))
-        }
+        deliver(.failed(error.localizedDescription))
     }
 
     nonisolated public func audioPlayer(
@@ -109,9 +110,6 @@ extension SFBAudioPlayerEngine: AudioPlayer.Delegate {
         error: any Error,
         framesRendered: AVAudioFramePosition
     ) {
-        let message = error.localizedDescription
-        Task { @MainActor [weak self] in
-            self?.onEvent?(.failed(message))
-        }
+        deliver(.failed(error.localizedDescription))
     }
 }

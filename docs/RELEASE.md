@@ -28,12 +28,12 @@ shasum -a 256 dist/Inkcrate-*-universal.dmg | tee dist/Inkcrate-*-universal.dmg.
 ## Tag and publish
 
 ```sh
-git tag -a v0.1.0 -m "Inkcrate 0.1.0"
+git tag -a v1.0.0 -m "Inkcrate 1.0.0"
 git push origin main --tags
-gh release create v0.1.0 \
-  dist/Inkcrate-0.1.0-universal.dmg \
-  dist/Inkcrate-0.1.0-universal.dmg.sha256 \
-  --title "Inkcrate 0.1.0" \
+gh release create v1.0.0 \
+  dist/Inkcrate-1.0.0-universal.dmg \
+  dist/Inkcrate-1.0.0-universal.dmg.sha256 \
+  --title "Inkcrate 1.0.0" \
   --notes-file CHANGELOG.md
 ```
 

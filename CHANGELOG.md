@@ -6,6 +6,8 @@ All notable changes to Inkcrate are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-07
+
 ### Added
 
 - Initial SwiftPM workspace with `InkcrateCore`, `InkcrateLibrary`,
@@ -50,10 +52,11 @@ All notable changes to Inkcrate are recorded here. The format follows
 
 ### Known limitations
 
-- No signed or notarized binary yet; distribution is build-from-source until
-  the first tagged release.
+- The release binary is ad-hoc signed and not notarized; macOS asks once
+  before opening it.
 - OGG/Opus support is planned for 1.1.
 - One music folder, no NAS/SMB/DLNA, no library imports.
 - No automated UI tests; the UI matrix is manual.
 
-[Unreleased]: https://github.com/kwinkich/inkcrate/commits/main
+[Unreleased]: https://github.com/kwinkich/inkcrate/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/kwinkich/inkcrate/releases/tag/v1.0.0

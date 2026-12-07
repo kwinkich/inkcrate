@@ -11,9 +11,8 @@ Inkcrate is built in the visual language of [Inkdeck](https://github.com/kwinkic
 monospaced labels, thin rules, bracketed controls, paper and ink themes, and
 ASCII album plates when a release has no cover art.
 
-> **Status: 0.1.0 pre-release.** The library, scanner, playback queue and UI
-> shell build and pass tests, but the first signed release and Homebrew cask are
-> not published yet. Expect rough edges.
+> **Status: 1.0.0.** The first signed release. Ad-hoc signed and not notarized,
+> so macOS asks once before opening it. See [Installing](#installing).
 
 ## Principles
 
@@ -50,7 +49,27 @@ ASCII album plates when a release has no cover art.
 
 ## Install
 
-### Build from source (current method)
+### Download
+
+Download the Universal 2 disk image from the
+[latest release](https://github.com/kwinkich/inkcrate/releases/latest), open it,
+and drag Inkcrate to Applications. The build is ad-hoc signed and not
+notarized, so macOS warns once:
+
+1. Right-click the app and choose **Open**, then **Open** again.
+2. Or clear the quarantine attribute:
+   `xattr -dr com.apple.quarantine /Applications/Inkcrate.app`
+
+### Homebrew
+
+```sh
+brew install --cask inkcrate
+```
+
+The cask is submitted to Homebrew after each tagged release. Until it is
+merged, install the disk image above or build from source.
+
+### Build from source
 
 ```sh
 git clone https://github.com/kwinkich/inkcrate.git
@@ -61,20 +80,23 @@ open dist/Inkcrate.app
 
 The build script produces a Universal 2 app with ad-hoc signing and hardened
 runtime. It is not notarized because Inkcrate has no paid Apple Developer
-account. macOS will warn the first time you open a downloaded build:
+account, so the first-launch warning above applies to downloaded builds.
 
-1. Move `Inkcrate.app` to `/Applications`.
-2. Right-click the app and choose **Open**, then **Open** again.
-3. Or clear the quarantine attribute:
-   `xattr -dr com.apple.quarantine /Applications/Inkcrate.app`
+## Screenshots
 
-### Homebrew (planned)
+![Shelf](docs/screenshots/shelf.png)
 
-A cask will be submitted after the first tagged release:
+![Album](docs/screenshots/album.png)
 
-```sh
-brew install --cask inkcrate
-```
+![Search palette](docs/screenshots/palette.png)
+
+![Playlist](docs/screenshots/playlist.png)
+
+![Mini player](docs/screenshots/mini.png)
+
+![Ink theme](docs/screenshots/ink.png)
+
+A 30-second walkthrough is in `docs/screenshots/demo.mov`.
 
 ## Usage
 
