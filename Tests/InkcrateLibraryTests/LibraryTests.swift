@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -256,6 +257,74 @@ private struct FakeMetadataReader: MetadataReading {
             sampleRate: 44_100,
             channels: 2
         )
+    }
+}
+
+/// Writes a real PCM WAV so the AVFoundation metadata path and the scanner's
+/// default reader are exercised, not just the fake reader.
+private func writeToneWav(to url: URL, seconds: Double = 1.0) throws {
+    try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+    )
+    guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1) else {
+        throw InkcrateError.invalidImage
+    }
+    let frames = AVAudioFrameCount(44_100 * seconds)
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else {
+        throw InkcrateError.invalidImage
+    }
+    buffer.frameLength = frames
+    if let channel = buffer.floatChannelData?[0] {
+        for index in 0..<Int(frames) {
+            channel[index] = 0
+        }
+    }
+    do {
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        try file.write(from: buffer)
+    }
+}
+
+struct RealAudioTests {
+    @Test func readsDurationAndTechnicalFields() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("tone.wav")
+        try writeToneWav(to: url, seconds: 1.5)
+
+        let metadata = try await AVMetadataReader().read(url: url)
+        #expect((metadata.durationMs ?? 0) >= 1_300)
+        #expect((metadata.sampleRate ?? 0) == 44_100)
+        #expect((metadata.channels ?? 0) == 1)
+    }
+
+    @Test func scannerIndexesGeneratedWav() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let music = root.appendingPathComponent("Music", isDirectory: true)
+        let file = music.appendingPathComponent("Band/Album/01 - Tone.wav")
+        try writeToneWav(to: file, seconds: 1.0)
+
+        let db = try LibraryDatabase(path: root.appendingPathComponent("library.sqlite"))
+        try await db.saveFolder(FolderRef(id: "root", path: music.path))
+        let artwork = try ArtworkStore(directory: root.appendingPathComponent("art"))
+        let scanner = LibraryScanner(database: db, artwork: artwork)
+
+        let report = try await scanner.scan(root: music, folderID: "root")
+        #expect(report.added == 1)
+        #expect(report.failed == 0)
+
+        let albums = try await db.albums()
+        #expect(albums.count == 1)
+        #expect(albums[0].title == "Album")
+        #expect(albums[0].artist == "Band")
+        #expect(albums[0].durationMs >= 800)
+        let tracks = try await db.albumTracks(albumID: albums[0].id)
+        #expect(tracks.count == 1)
+        #expect(tracks[0].format == "wav")
+        #expect(tracks[0].title == "Tone")
+        #expect(tracks[0].durationMs >= 800)
     }
 }
 
