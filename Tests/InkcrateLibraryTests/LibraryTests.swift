@@ -457,11 +457,34 @@ struct ScannerTests {
         #expect(second.skipped == 5_000)
         #expect(second.failed == 0)
 
-        let started = ContinuousClock.now
-        let hits = try await db.searchTracks("Track 2500")
-        let elapsed = ContinuousClock.now - started
-        #expect(hits.contains { $0.title.contains("2500") })
-        #expect(elapsed < .milliseconds(200))
+        _ = try await db.searchTracks("Track")
+        _ = try await db.albums()
+
+        var searchWorst: Duration = .zero
+        for query in ["Track 2500", "Album 010", "Artist 003", "flac", "2500"] {
+            let started = ContinuousClock.now
+            let hits = try await db.searchTracks(query)
+            searchWorst = max(searchWorst, ContinuousClock.now - started)
+            #expect(!hits.isEmpty || query == "flac")
+        }
+        let shelfStarted = ContinuousClock.now
+        let shelf = try await db.albums()
+        let shelfElapsed = ContinuousClock.now - shelfStarted
+        #expect(shelf.count == 500)
+        #expect(shelf.reduce(0) { $0 + $1.trackCount } == 5_000)
+
+        fputs(
+            "E1 gate: shelf \(format(shelfElapsed)) search-worst \(format(searchWorst))\n",
+            stderr
+        )
+        #expect(shelfElapsed < .milliseconds(50))
+        #expect(searchWorst < .milliseconds(50))
+    }
+
+    private func format(_ duration: Duration) -> String {
+        let ms = Double(duration.components.seconds) * 1_000
+            + Double(duration.components.attoseconds) / 1_000_000_000_000_000
+        return String(format: "%.2f ms", ms)
     }
 
     @Test func sortTagsOverrideDisplayOrder() async throws {

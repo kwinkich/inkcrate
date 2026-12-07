@@ -64,6 +64,9 @@ public struct LibraryDatabase: Sendable {
         migrator.registerMigration("v1") { db in
             try db.execute(sql: Schema.v1)
         }
+        migrator.registerMigration("v2") { db in
+            try db.execute(sql: Schema.v2)
+        }
         return migrator
     }
 
@@ -142,12 +145,9 @@ public struct LibraryDatabase: Sendable {
                 db,
                 sql: """
                 SELECT al.id, al.title, ar.name AS artist, al.year, al.art_hash,
-                       al.track_count, al.disc_count,
-                       COALESCE(SUM(t.duration_ms), 0) AS duration_ms
+                       al.track_count, al.disc_count, al.duration_ms
                 FROM albums al
                 JOIN artists ar ON ar.id = al.album_artist_id
-                LEFT JOIN tracks t ON t.album_id = al.id AND t.unavailable = 0
-                GROUP BY al.id
                 ORDER BY al.sort_title, ar.sort_name
                 """
             ).map { row in
@@ -434,6 +434,10 @@ public struct LibraryDatabase: Sendable {
                     ),
                     disc_count = (
                         SELECT COALESCE(MAX(disc_no), 1) FROM tracks
+                        WHERE album_id = albums.id AND unavailable = 0
+                    ),
+                    duration_ms = (
+                        SELECT COALESCE(SUM(duration_ms), 0) FROM tracks
                         WHERE album_id = albums.id AND unavailable = 0
                     )
                 WHERE id IN (SELECT DISTINCT album_id FROM tracks WHERE folder_id = ?)

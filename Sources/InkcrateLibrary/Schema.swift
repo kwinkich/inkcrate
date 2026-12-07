@@ -3,6 +3,14 @@ import Foundation
 /// Schema v1. Every statement is idempotent inside its migration; destructive
 /// changes require a new migration and a backup.
 enum Schema {
+    static let v2 = """
+    ALTER TABLE albums ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0;
+    UPDATE albums SET duration_ms = (
+        SELECT COALESCE(SUM(duration_ms), 0) FROM tracks
+        WHERE album_id = albums.id AND unavailable = 0
+    );
+    """
+
     static let v1 = """
     CREATE TABLE folders (
         id TEXT PRIMARY KEY NOT NULL,

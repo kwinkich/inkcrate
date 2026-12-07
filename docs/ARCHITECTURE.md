@@ -74,8 +74,9 @@ every track row.
    from `Artist/Album/01 - Title.ext` path conventions.
 4. Artwork is normalised to a bounded thumbnail, hashed, and written to the
    artwork store. Track rows keep only the hash.
-5. Tracks are upserted in batches. `refreshAlbumStats` rebuilds album counts and
-   durations.
+5. Tracks are upserted in batches. `refreshAlbumStats` rebuilds album counts,
+   disc counts, and total duration onto the album row, so opening the shelf does
+   not sum every track.
 6. `reconcile` marks rows not seen in this scan as unavailable rather than
    deleting them. Playlist references survive unplugged drives.
 7. A `ScanReport` returns added, updated, skipped, missing, failed, duration, and

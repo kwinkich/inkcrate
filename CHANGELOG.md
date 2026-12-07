@@ -24,6 +24,7 @@ All notable changes to Inkcrate are recorded here. The format follows
 - Playlist delete confirmation and a Recently played list.
 - Command palette matches albums and playlists as well as tracks.
 - Duplicate tracks are marked in the album list and never deleted.
+- Shelf reads stored album duration instead of summing every track on each open.
 - Sort-artist and sort-album tags override shelf order; articles are still ignored.
 - Multi-disc albums show disc headings.
 - Reduce Motion is treated as quiet mode.
