@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import InkcratePlayback
@@ -46,6 +47,20 @@ struct PlaybackStartTests {
         try await Task.sleep(for: .milliseconds(50))
         #expect(engine.playCount == 1)
         #expect(player.current?.title == "Silt")
+    }
+
+    @Test func previewVolumeMovesTheEngineWithoutPublishing() {
+        let engine = RecordingEngine()
+        let player = PlayerModel(engine: engine)
+        var publications = 0
+        let subscription = player.objectWillChange.sink { publications += 1 }
+        _ = subscription
+
+        player.previewVolume(0.25)
+
+        #expect(abs(engine.volume - 0.25) < 0.001)
+        #expect(abs(player.volume - 0.8) < 0.001)
+        #expect(publications == 0)
     }
 
     @Test func pauseKeepsTheEngineClockInsteadOfZero() {

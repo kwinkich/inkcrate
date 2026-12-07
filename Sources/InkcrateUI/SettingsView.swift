@@ -67,17 +67,7 @@ struct SettingsView: View {
                         Text("Volume")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(theme.ink)
-                        HStack {
-                            Slider(value: Binding(
-                                get: { model.player.volume },
-                                set: { model.player.volume = $0 }
-                            ), in: 0...1)
-                                .tint(theme.muted)
-                            Text(String(format: "%d%%", Int((model.player.volume * 100).rounded())))
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(theme.muted)
-                                .frame(width: 38, alignment: .trailing)
-                        }
+                        VolumeSlider(player: model.player, showsPercent: true)
                     }
                 }
             }

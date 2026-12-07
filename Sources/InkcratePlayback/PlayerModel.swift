@@ -22,6 +22,13 @@ public final class PlayerModel: ObservableObject {
         }
     }
 
+    /// Updates the engine while a slider is moving, without publishing. A
+    /// publish on every tick rebuilds the slider and the knob freezes until
+    /// the drag ends.
+    public func previewVolume(_ value: Double) {
+        engine.volume = Float(min(max(value, 0), 1))
+    }
+
     public let engine: any PlaybackEngine
     private var lastEnqueuedID: UUID?
     private var scheduled: Set<UUID> = []

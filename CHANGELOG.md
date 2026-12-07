@@ -25,6 +25,8 @@ All notable changes to Inkcrate are recorded here. The format follows
 - Search and recently played continue the album instead of playing one track
   and stopping.
 - Playlist playback and session restore keep the album cover.
+- The volume slider follows the pointer while dragging. It used to stay put
+  and jump when the gesture ended, because every tick rebuilt the window.
 
 ### Added
 
