@@ -62,7 +62,7 @@ framework binaries.
 
 Inkcrate uses only system frameworks: SwiftUI, AppKit, AVFoundation, AVFAudio,
 CoreAudio, CoreMedia, CoreGraphics, ImageIO, UniformTypeIdentifiers, CryptoKit,
-and Foundation. These are part of macOS and are not redistributed.
+Foundation, and MediaPlayer. These are part of macOS and are not redistributed.
 
 ## Build tools
 

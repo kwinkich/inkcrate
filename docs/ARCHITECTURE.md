@@ -84,6 +84,12 @@ every track row.
 The scanner is a Swift `actor`. It checks `Task.isCancelled` between files and
 batches, so cancel is responsive and never leaves a half-written transaction.
 
+`FolderWatcher` wraps one FSEvents stream rooted at the selected folder. The
+stream uses a one-second latency, so a burst of file copies becomes one change
+event. `AppModel` starts a scan when the watcher fires; changes that arrive
+during a scan set a single pending flag and produce one follow-up scan. The
+watcher is stopped before the app shuts down the player and folder bookmark.
+
 ## Playback flow
 
 `PlaybackQueue` is a pure value type. It owns the item array, current index,
@@ -159,6 +165,8 @@ See [SECURITY.md](SECURITY.md) for the full threat model.
 - `MiniPlayerPanelController` owns an `NSPanel` at `.floating` level. It is
   independent of the main window and works across Spaces.
 - `MenuBarExtra` hosts a compact player and can reopen the main window.
+- `MediaSession` mirrors the current track into `MPNowPlayingInfoCenter` and
+  routes hardware media keys through `MPRemoteCommandCenter` to `PlayerModel`.
 
 ## Error handling
 

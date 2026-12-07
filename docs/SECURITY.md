@@ -56,6 +56,8 @@ Mitigations:
 - Scan depth is capped.
 - The scanner is an actor with cancellation checks, so a pathological tree can
   be cancelled from the UI.
+- The FSEvents watcher is created with exactly one path, the validated root. It
+  reports that a change happened; it does not receive or act on file contents.
 
 ### T3 — Malicious media
 

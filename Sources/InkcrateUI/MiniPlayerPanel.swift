@@ -4,7 +4,7 @@ import SwiftUI
 /// Owns the separate always-on-top mini player. It is an `NSPanel` so it can
 /// float above other apps without borrowing the main window's lifecycle.
 @MainActor
-final class MiniPlayerPanelController: ObservableObject {
+final class MiniPlayerPanelController: NSObject, ObservableObject, NSWindowDelegate {
     private var panel: NSPanel?
     private weak var model: AppModel?
     private var theme: InkcrateTheme = .paper
@@ -66,8 +66,15 @@ final class MiniPlayerPanelController: ObservableObject {
         panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true
         panel.setFrameAutosaveName("InkcrateMiniPlayer")
+        panel.delegate = self
         panel.center()
         self.panel = panel
+    }
+
+    /// Keep the pin state in sync when the user closes the panel with its
+    /// traffic-light button.
+    func windowWillClose(_ notification: Notification) {
+        model?.showNowPlaying = false
     }
 
     private func rebuildContent() {

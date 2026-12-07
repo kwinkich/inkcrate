@@ -93,6 +93,11 @@ public final class AppModel: ObservableObject {
     private var canAccessSecurityScope = false
     private var scanTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
+    private var mediaSession: MediaSession?
+    private var folderWatcher: FolderWatcher?
+    private var pendingWatchScan = false
+    private var scanRequested = false
+    private var isShutDown = false
 
     public init() {
         let defaults = UserDefaults.standard
@@ -105,6 +110,10 @@ public final class AppModel: ObservableObject {
             player.volume = defaults.double(forKey: "playback.volume")
         }
         player.volume = min(max(player.volume, 0), 1)
+        mediaSession = MediaSession(player: player) { [weak self] hash in
+            guard let self else { return nil }
+            return await self.artworkData(hash)
+        }
         Task { await bootstrap() }
     }
 
@@ -174,6 +183,7 @@ public final class AppModel: ObservableObject {
             rootPath = url.path
             securedURL = url
             canAccessSecurityScope = FolderAccess.startAccessing(url)
+            startWatching(url)
             await refresh()
             await performScan()
         } catch {
@@ -204,6 +214,7 @@ public final class AppModel: ObservableObject {
         self.folder = folder
         securedURL = canonical
         canAccessSecurityScope = FolderAccess.startAccessing(canonical)
+        startWatching(canonical)
 
         if stale, let bookmark = try? FolderAccess.makeBookmark(for: canonical) {
             let updated = FolderRef(id: folder.id, path: canonical.path, bookmark: bookmark)
@@ -228,8 +239,33 @@ public final class AppModel: ObservableObject {
 
     // MARK: - Scanning
 
+    /// Starts FSEvents observation for the selected root. One watcher exists at
+    /// a time; choosing another folder replaces it.
+    private func startWatching(_ root: URL) {
+        folderWatcher?.stop()
+        let watcher = FolderWatcher(root: root) { [weak self] in
+            Task { @MainActor in
+                self?.folderDidChange()
+            }
+        }
+        watcher.start()
+        folderWatcher = watcher
+    }
+
+    private func folderDidChange() {
+        guard !isShutDown, rootURL != nil else { return }
+        if isScanning {
+            // Coalesce changes that arrive while a scan is running into one
+            // follow-up scan instead of racing the scanner.
+            pendingWatchScan = true
+        } else {
+            startScan()
+        }
+    }
+
     public func startScan() {
-        guard !isScanning else { return }
+        guard !isShutDown, !isScanning, !scanRequested else { return }
+        scanRequested = true
         scanTask = Task { [weak self] in
             await self?.performScan()
         }
@@ -241,13 +277,21 @@ public final class AppModel: ObservableObject {
 
     private func performScan() async {
         guard let scanner, let folder, let rootURL else {
+            scanRequested = false
             errorMessage = "Choose a music folder first."
             return
         }
         isScanning = true
         progress = nil
         status = nil
-        defer { isScanning = false }
+        defer {
+            scanRequested = false
+            isScanning = false
+            if pendingWatchScan {
+                pendingWatchScan = false
+                startScan()
+            }
+        }
 
         var runID: Int64?
         if let database {
@@ -651,8 +695,10 @@ public final class AppModel: ObservableObject {
     }
 
     public func shutdown() {
+        isShutDown = true
         scanTask?.cancel()
         searchTask?.cancel()
+        folderWatcher?.stop()
         player.shutdown()
         if let securedURL { stopAccess(securedURL) }
     }

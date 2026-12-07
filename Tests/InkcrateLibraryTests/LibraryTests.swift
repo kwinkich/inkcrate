@@ -260,6 +260,13 @@ private struct FakeMetadataReader: MetadataReading {
     }
 }
 
+/// Returns no tags so every field is inferred from the path.
+private struct PathOnlyMetadataReader: MetadataReading {
+    func read(url: URL) async throws -> TrackMetadata {
+        TrackMetadata(durationMs: 60_000)
+    }
+}
+
 /// Writes a real PCM WAV so the AVFoundation metadata path and the scanner's
 /// default reader are exercised, not just the fake reader.
 private func writeToneWav(to url: URL, seconds: Double = 1.0) throws {
@@ -370,5 +377,92 @@ struct ScannerTests {
         #expect(refreshed.trackCount == 1)
         let after = try await db.albumTracks(albumID: refreshed.id)
         #expect(after.filter(\.unavailable).count == 1)
+    }
+
+    /// Exercises the batching, inferred-tag, and album-stat paths at the
+    /// documented v1 library size. Uses empty files and a fake reader, so it
+    /// measures the scanner and database rather than decoders.
+    @Test func scansFiveThousandTracks() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let music = root.appendingPathComponent("Music", isDirectory: true)
+        for index in 0..<5_000 {
+            let album = index / 10
+            let path = String(
+                format: "Artist %03d/Album %03d/%02d - Track %04d.flac",
+                album / 10,
+                album,
+                index % 10 + 1,
+                index
+            )
+            try write(path, in: music)
+        }
+
+        let db = try LibraryDatabase(path: root.appendingPathComponent("library.sqlite"))
+        try await db.saveFolder(FolderRef(id: "root", path: music.path))
+        let artwork = try ArtworkStore(directory: root.appendingPathComponent("art"))
+        let scanner = LibraryScanner(
+            database: db,
+            artwork: artwork,
+            reader: PathOnlyMetadataReader()
+        )
+
+        let first = try await scanner.scan(root: music, folderID: "root")
+        #expect(first.added == 5_000)
+        #expect(first.failed == 0)
+        #expect(first.missing == 0)
+
+        let albums = try await db.albums()
+        #expect(albums.count == 500)
+        #expect(albums.reduce(0) { $0 + $1.trackCount } == 5_000)
+
+        let second = try await scanner.scan(root: music, folderID: "root")
+        #expect(second.added == 0)
+        #expect(second.skipped == 5_000)
+        #expect(second.failed == 0)
+    }
+}
+
+private final class ChangeFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+
+    func set() {
+        lock.lock()
+        fired = true
+        lock.unlock()
+    }
+
+    var value: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return fired
+    }
+}
+
+struct FolderWatcherTests {
+    @Test func reportsFileChangesAndStopsCleanly() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let flag = ChangeFlag()
+        let watcher = FolderWatcher(root: root, latency: 0.1) {
+            flag.set()
+        }
+        watcher.start()
+        #expect(watcher.isRunning)
+
+        let file = root.appendingPathComponent("appeared.txt")
+        try Data("new".utf8).write(to: file)
+
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, !flag.value {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(flag.value)
+
+        watcher.stop()
+        watcher.stop()
+        #expect(!watcher.isRunning)
     }
 }

@@ -10,7 +10,7 @@
 
 ## Current automated coverage
 
-`bash scripts/test.sh` runs 36 Swift Testing tests in 12 suites:
+`bash scripts/test.sh` runs 40 Swift Testing tests in 14 suites:
 
 | Suite | Covers |
 | --- | --- |
@@ -24,7 +24,9 @@
 | `FileWalkerTests` | audio filtering, hidden files, inside/outside symlinks, cycles |
 | `ArtworkStoreTests` | hash storage, invalid image rejection, traversal in hash |
 | `LibraryDatabaseTests` | upsert, FTS search, reconciliation, playlist ordering |
-| `ScannerTests` | full scan, rescan skip, missing-file reconciliation |
+| `RealAudioTests` | real WAV duration, sample rate, channels, scanner indexing |
+| `ScannerTests` | full scan, rescan skip, missing-file reconciliation, 5,000-track batch scan |
+| `FolderWatcherTests` | FSEvents start, change delivery, idempotent stop |
 | `QueueTests` | advance, repeat, shuffle, go-back, play-next, peek |
 
 ## Manual test matrix
@@ -43,7 +45,8 @@ mixed formats.
 
 ### Scanner
 
-- [ ] Add, modify, rename, and delete files; rescan reflects each change.
+- [ ] Add, modify, rename, and delete files; the watcher updates the library
+      within five seconds without a manual rescan.
 - [ ] Unplug an external drive: tracks become unavailable, playlists survive.
 - [ ] Reconnect the drive: tracks become available again.
 - [ ] Symlink to an outside folder: not indexed.
@@ -81,6 +84,7 @@ mixed formats.
 - [ ] Space in a text field types a space instead of toggling playback.
 - [ ] Mini player pins above other apps, moves across Spaces, closes and reopens.
 - [ ] Menu-bar player reflects play/pause and can reopen the main window.
+- [ ] Hardware media keys and Control Center reflect and control playback.
 
 ### Accessibility
 
@@ -116,8 +120,5 @@ A tag is blocked if any of these fail:
 
 ## Known gaps
 
-- Folder watching (FSEvents) is specified but not wired yet; rescan is manual.
-- System media keys (MPNowPlayingInfoCenter / MPRemoteCommandCenter) are not
-  wired yet.
 - No automated UI tests yet; the UI matrix is manual.
 - No fuzzing harness for M3U8 or FTS input yet.

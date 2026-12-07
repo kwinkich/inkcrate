@@ -31,6 +31,8 @@ ASCII album plates when a release has no cover art.
   and Intel).
 - Indexes MP3, M4A/AAC, ALAC, FLAC, WAV, and AIFF; OGG/Opus is planned for 1.1.
 - Gapless playback through [SFBAudioEngine](https://github.com/sbooth/SFBAudioEngine).
+- System media keys and Control Center now-playing metadata.
+- FSEvents folder watching: new and removed files appear without a manual rescan.
 - Shelf, Albums, Artists, Playlists, and Folders sections.
 - Search palette on `⌘K`.
 - Playlists with create, rename, reorder, delete, and M3U8 export.
