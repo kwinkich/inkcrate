@@ -1,0 +1,80 @@
+name: Bug report
+description: Something is broken or crashes
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Inkcrate has no telemetry, so the details below are
+        the only diagnostics available. Do not attach copyrighted music files.
+
+        Security issues must go through https://github.com/kwinkich/inkcrate/security/advisories/new instead.
+  - type: input
+    id: version
+    attributes:
+      label: Inkcrate version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac model
+      placeholder: "macOS 15.2, MacBook Air M2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install Inkcrate?
+      options:
+        - DMG release
+        - Homebrew cask
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, starting from launch.
+      placeholder: |
+        1. Choose folder ...
+        2. Click album ...
+        3. Play track ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Console output (optional)
+      description: Launch Console.app, filter by "Inkcrate", and paste relevant lines. Remove file paths you consider private.
+      render: text
+  - type: textarea
+    id: library
+    attributes:
+      label: Library shape (optional)
+      description: Approximate track count, formats, external drive or internal disk.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I am not reporting a security vulnerability here.
+          required: true
+        - label: I checked the existing issues.
+          required: true

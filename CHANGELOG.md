@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to Inkcrate are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Initial SwiftPM workspace with `InkcrateCore`, `InkcrateLibrary`,
+  `InkcratePlayback`, `InkcrateUI`, and `InkcrateApp`.
+- SQLite library through GRDB, with FTS5 search triggers, album statistics,
+  playlist tables, and scan history.
+- Cancellable folder scanner with in-place indexing, metadata fallback from
+  paths, artwork hashing, missing-file reconciliation, batching, and progress
+  reporting.
+- Playback queue with repeat, shuffle, play-next, and gapless enqueue support.
+- SFBAudioEngine adapter behind a `PlaybackEngine` protocol.
+- Inkdeck-style UI shell: sidebar, shelf grid, album detail, artists,
+  playlists, folders, settings, paper/ink/system themes, quiet mode, command
+  palette, now-playing bar, floating mini player, and menu-bar player.
+- M3U8 playlist export with relative paths and traversal rejection.
+- Path containment, symlink, size, depth, artwork, and FTS hardening.
+- Test suite covering core safety, M3U8, FTS, sorting, ASCII art, queue logic,
+  scanner reconciliation, artwork storage, and library queries.
+- Build, test, security-check, icon, and DMG scripts.
+- CI, Dependabot, issue forms, and pull-request template.
+
+### Known limitations
+
+- No signed or notarized binary yet; distribution is build-from-source until
+  the first tagged release.
+- Folder watching (FSEvents) is not wired yet; rescan is manual.
+- System media keys (`MPNowPlayingInfoCenter` / `MPRemoteCommandCenter`) are not
+  wired yet.
+- OGG/Opus support is planned for 1.1.
+- One music folder, no NAS/SMB/DLNA, no library imports.
+- No automated UI tests; the UI matrix is manual.
+
+[Unreleased]: https://github.com/kwinkich/inkcrate/commits/main

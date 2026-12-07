@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved.bak
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+
+# Scratch probes and local experiments
+scratch/
+*.log
+
+# Release output
+dist/
+*.dmg
+*.pkg
+*.app
+*.iconset
+
+# Test and scan output
+Tests/**/Fixtures/*.flac
+Tests/**/Fixtures/*.mp3
+Tests/**/Fixtures/*.m4a
+Tests/**/Fixtures/*.wav
+.inkcrate-scan-*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Editors
+.vscode/
+.idea/
+*.swp

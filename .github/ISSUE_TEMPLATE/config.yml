@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/kwinkich/inkcrate/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Questions and ideas
+    url: https://github.com/kwinkich/inkcrate/discussions
+    about: Ask a question or discuss the design.
+  - name: Read the specification
+    url: https://github.com/kwinkich/inkcrate/blob/main/docs/TZ.md
+    about: Check the frozen v1 scope before requesting a feature.
