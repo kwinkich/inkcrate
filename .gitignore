@@ -22,11 +22,7 @@ dist/
 *.app
 *.iconset
 
-# Test and scan output
-Tests/**/Fixtures/*.flac
-Tests/**/Fixtures/*.mp3
-Tests/**/Fixtures/*.m4a
-Tests/**/Fixtures/*.wav
+# Generated scan output. Playback fixtures under Tests/ are intentional.
 .inkcrate-scan-*
 *.sqlite
 *.sqlite-shm
