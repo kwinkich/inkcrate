@@ -57,7 +57,11 @@ let package = Package(
             dependencies: ["InkcrateLibrary"],
             resources: [.copy("Fixtures")]
         ),
-        .testTarget(name: "InkcratePlaybackTests", dependencies: ["InkcratePlayback"]),
+        .testTarget(
+            name: "InkcratePlaybackTests",
+            dependencies: ["InkcratePlayback"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )

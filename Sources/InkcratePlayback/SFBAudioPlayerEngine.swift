@@ -14,11 +14,30 @@ public final class SFBAudioPlayerEngine: NSObject, PlaybackEngine {
     }
 
     public func play(url: URL) throws {
-        try player.play(url)
+        if let decoder = try hintedDecoder(for: url) {
+            try player.play(decoder)
+        } else {
+            try player.play(url)
+        }
     }
 
     public func enqueue(url: URL) throws {
-        try player.enqueue(url)
+        if let decoder = try hintedDecoder(for: url) {
+            try player.enqueue(decoder)
+        } else {
+            try player.enqueue(url)
+        }
+    }
+
+    /// Core Audio refuses some raw AAC and `.alac` files when the extension is
+    /// not one it sniffs automatically. Those extensions are still must-play.
+    private func hintedDecoder(for url: URL) throws -> AudioDecoder? {
+        switch url.pathExtension.lowercased() {
+        case "aac", "alac":
+            return try AudioDecoder(url: url, decoderName: .coreAudio)
+        default:
+            return nil
+        }
     }
 
     public func resume() throws {

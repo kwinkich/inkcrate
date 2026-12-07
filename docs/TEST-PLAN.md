@@ -10,7 +10,7 @@
 
 ## Current automated coverage
 
-`bash scripts/test.sh` runs 42 Swift Testing tests in 15 suites:
+`bash scripts/test.sh` runs the Swift Testing suites below, including parameterized format playback:
 
 | Suite | Covers |
 | --- | --- |
@@ -29,6 +29,7 @@
 | `ScannerTests` | full scan, rescan skip, missing-file reconciliation, 5,000-track E1 gate (shelf < 50 ms, search < 50 ms) |
 | `FolderWatcherTests` | FSEvents start, change delivery, idempotent stop |
 | `QueueTests` | advance, repeat, shuffle, go-back, play-next, peek |
+| `FormatPlaybackTests` | must-format decode and playback, gapless enqueue without a stop |
 
 ## Manual test matrix
 
