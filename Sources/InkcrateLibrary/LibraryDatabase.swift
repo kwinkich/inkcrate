@@ -550,7 +550,7 @@ public struct LibraryDatabase: Sendable {
         try await write { db in
             for id in ids {
                 try db.execute(
-                    sql: "DELETE FROM playlist_items WHERE id = ? AND playlist_id = ?",
+                    sql: "DELETE FROM playlist_items WHERE track_id = ? AND playlist_id = ?",
                     arguments: [id, playlistID]
                 )
             }

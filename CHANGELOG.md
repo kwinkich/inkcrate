@@ -24,6 +24,9 @@ All notable changes to Inkcrate are recorded here. The format follows
 - Playlist delete confirmation and a Recently played list.
 - Command palette matches albums and playlists as well as tracks.
 - Duplicate tracks are marked in the album list and never deleted.
+- Relaunch restores the last album queue, paused at the previous track.
+- Menu-bar player shows playing, paused, or scanning, and can resume.
+- Removing a playlist track deletes by track id, not by row id.
 - Must-play formats are decoded and played in tests, including raw AAC and `.alac`.
 - Gapless enqueue is checked: the next WAV starts without the player stopping.
 - Shelf reads stored album duration instead of summing every track on each open.

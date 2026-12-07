@@ -183,6 +183,13 @@ public struct MenuBarPlayerView: View {
 
     public init() {}
 
+    private var menuStatus: String {
+        if model.isScanning { return "SCANNING" }
+        if model.player.isPlaying { return "PLAYING" }
+        if model.player.current != nil { return "PAUSED" }
+        return "IDLE"
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -191,9 +198,9 @@ public struct MenuBarPlayerView: View {
                     .tracking(2.4)
                     .foregroundStyle(theme.ink)
                 Spacer()
-                Text(model.isScanning ? "SCANNING" : "IDLE")
+                Text(menuStatus)
                     .font(.system(size: 8, design: .monospaced))
-                    .foregroundStyle(model.isScanning ? theme.accent : theme.muted)
+                    .foregroundStyle(model.player.isPlaying || model.isScanning ? theme.accent : theme.muted)
             }
 
             Rule()
@@ -232,6 +239,12 @@ public struct MenuBarPlayerView: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
             .buttonStyle(DeckButtonStyle())
+            Button(model.player.isPlaying ? "Pause" : "Play") {
+                model.player.togglePlayPause()
+            }
+            .buttonStyle(DeckButtonStyle())
+            .disabled(model.player.current == nil)
+
             Button("Search library  ⌘K") {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)

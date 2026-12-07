@@ -527,6 +527,51 @@ struct ScannerTests {
     }
 }
 
+/// Walks the data half of scenarios S1, S3, and S4: a folder becomes a shelf,
+/// a playlist can be built, reordered, and exported, and ⌘K search finds a title.
+struct ScenarioTests {
+    @Test func firstRunPlaylistAndSearch() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let music = root.appendingPathComponent("Music", isDirectory: true)
+        try write("Band/Debut/01 - Opening.flac", in: music)
+        try write("Band/Debut/02 - Second.flac", in: music)
+
+        let db = try LibraryDatabase(path: root.appendingPathComponent("library.sqlite"))
+        try await db.saveFolder(FolderRef(id: "root", path: music.path))
+        let artwork = try ArtworkStore(directory: root.appendingPathComponent("art"))
+        let scanner = LibraryScanner(database: db, artwork: artwork, reader: FakeMetadataReader())
+        let report = try await scanner.scan(root: music, folderID: "root")
+        #expect(report.added == 2)
+
+        let albums = try await db.albums()
+        #expect(albums.count == 1)
+        let tracks = try await db.albumTracks(albumID: albums[0].id)
+        #expect(tracks.count == 2)
+        let playable = try PathSafety.resolve(relativePath: tracks[0].relativePath, in: music)
+        #expect(FileManager.default.fileExists(atPath: playable.path))
+
+        let playlistID = try await db.createPlaylist(name: "Evening")
+        try await db.addTracks(tracks.map(\.id), to: playlistID)
+        try await db.movePlaylistItem(playlistID: playlistID, from: 0, to: 1)
+        let ordered = try await db.playlistTracks(playlistID: playlistID)
+        #expect(ordered.map(\.title) == ["Second", "Opening"])
+
+        try await db.removePlaylistItems(ids: [ordered[0].id], playlistID: playlistID)
+        let remaining = try await db.playlistTracks(playlistID: playlistID)
+        #expect(remaining.map(\.title) == ["Opening"])
+
+        let exported = try M3U8.render(remaining.map {
+            M3U8Track(relativePath: $0.relativePath, duration: $0.duration, title: $0.title)
+        })
+        #expect(exported.contains("Opening"))
+        #expect(!exported.contains("/Users/"))
+
+        let hits = try await db.searchTracks("Opening")
+        #expect(hits.contains { $0.title == "Opening" })
+    }
+}
+
 private final class ChangeFlag: @unchecked Sendable {
     private let lock = NSLock()
     private var fired = false

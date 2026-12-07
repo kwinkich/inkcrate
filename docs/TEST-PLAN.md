@@ -30,6 +30,7 @@
 | `FolderWatcherTests` | FSEvents start, change delivery, idempotent stop |
 | `QueueTests` | advance, repeat, shuffle, go-back, play-next, peek |
 | `FormatPlaybackTests` | must-format decode and playback, gapless enqueue without a stop |
+| `ScenarioTests` | S1 shelf, S3 playlist reorder/export, S4 title search |
 
 ## Manual test matrix
 

@@ -786,16 +786,29 @@ public final class AppModel: ObservableObject {
               !track.unavailable,
               let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL),
               FileManager.default.fileExists(atPath: url.path) else { return }
-        let item = QueueItem(
-            trackID: track.id,
-            url: url,
-            title: track.title,
-            artist: track.artist,
-            album: track.album,
-            durationMs: track.durationMs,
-            artHash: nil
-        )
-        player.restorePaused(item, at: defaults.double(forKey: "playback.position"))
+        let siblings = (try? await database.albumTracks(albumID: track.albumID)) ?? [track]
+        let items = queueItems(from: siblings.isEmpty ? [track] : siblings, artHash: nil)
+        let start = items.firstIndex { $0.trackID == track.id } ?? 0
+        guard !items.isEmpty else { return }
+        player.restorePaused(items, startingAt: start, at: defaults.double(forKey: "playback.position"))
+    }
+
+    private func queueItems(from tracks: [TrackSummary], artHash: String?) -> [QueueItem] {
+        guard let rootURL else { return [] }
+        return tracks.compactMap { track in
+            guard !track.unavailable,
+                  let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL),
+                  FileManager.default.fileExists(atPath: url.path) else { return nil }
+            return QueueItem(
+                trackID: track.id,
+                url: url,
+                title: track.title,
+                artist: track.artist,
+                album: track.album,
+                durationMs: track.durationMs,
+                artHash: artHash
+            )
+        }
     }
 
     public func shutdown() {
