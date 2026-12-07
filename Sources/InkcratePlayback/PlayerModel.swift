@@ -23,9 +23,19 @@ public final class PlayerModel: ObservableObject {
     }
 
     public let engine: any PlaybackEngine
-    private var ticker: Task<Void, Never>?
     private var lastEnqueuedID: UUID?
     private var scheduled: Set<UUID> = []
+    /// Queue ids handed to the engine, in the order it will start them. A
+    /// gapless advance is matched against this, not against the first item that
+    /// happens to share the file URL.
+    private var upcoming: [UUID] = []
+    /// Bumped whenever a new play, stop, or pause should win over an in-flight
+    /// `engine.play`. Opening a file can take hundreds of milliseconds; that
+    /// work must not apply to a track the listener has already skipped.
+    private var playGeneration = 0
+    /// True once `engine.play` has returned for the current generation. Until
+    /// then the engine clock still belongs to the previous file.
+    private var engineReady = false
 
     public init(engine: any PlaybackEngine = SFBAudioPlayerEngine()) {
         self.engine = engine
@@ -33,7 +43,16 @@ public final class PlayerModel: ObservableObject {
         engine.onEvent = { [weak self] event in
             self?.handle(event)
         }
-        startTicker()
+    }
+
+    /// Position to display and to persist. While audio is actually running this
+    /// reads the engine, so the bar does not depend on a timer publishing into
+    /// SwiftUI. `position` itself changes only on seek, pause, and track changes.
+    public var livePosition: TimeInterval {
+        if isPlaying, engineReady, let time = engine.currentTime, time.isFinite, time >= 0 {
+            return time
+        }
+        return position
     }
 
     public var current: QueueItem? { queue.current }
@@ -59,15 +78,19 @@ public final class PlayerModel: ObservableObject {
     public func togglePlayPause() {
         guard queue.current != nil else { return }
         if isPlaying {
+            playGeneration += 1
+            freezePosition()
             engine.pause()
             isPlaying = false
-        } else {
+        } else if engineReady {
             do {
                 try engine.resume()
                 isPlaying = true
             } catch {
                 startCurrent()
             }
+        } else {
+            startCurrent()
         }
     }
 
@@ -85,7 +108,7 @@ public final class PlayerModel: ObservableObject {
     }
 
     public func previous() {
-        if position > 3 {
+        if livePosition > 3 {
             seek(to: 0)
             return
         }
@@ -110,12 +133,17 @@ public final class PlayerModel: ObservableObject {
     }
 
     public func setShuffled(_ value: Bool) {
+        let at = livePosition
+        let wasPlaying = isPlaying
         queue.setShuffled(value)
-        scheduled.removeAll()
-        lastEnqueuedID = nil
-        if queue.current != nil {
-            engine.stop()
-            startCurrent()
+        invalidateEngineQueue()
+        guard queue.current != nil, wasPlaying || engineReady else { return }
+        playGeneration += 1
+        engine.stop()
+        engineReady = false
+        position = at
+        if wasPlaying {
+            startCurrent(resumeAt: at)
         }
     }
 
@@ -137,9 +165,9 @@ public final class PlayerModel: ObservableObject {
             position = target
             duration = item.duration
             isPlaying = false
+            engineReady = true
             lastError = nil
-            scheduled.removeAll()
-            lastEnqueuedID = nil
+            invalidateEngineQueue()
         } catch {
             isPlaying = false
             lastError = error.localizedDescription
@@ -150,26 +178,74 @@ public final class PlayerModel: ObservableObject {
         queue.insertNext(item)
     }
 
+    /// Replaces the queue with the full album or playlist without reopening the
+    /// file that is already playing. Used so the now-playing bar can appear
+    /// before every sibling path has been checked on disk.
+    public func replaceQueue(items: [QueueItem], keeping queueID: UUID) {
+        guard queue.current?.queueID == queueID,
+              let index = items.firstIndex(where: { $0.queueID == queueID }) else { return }
+        let at = position
+        queue.set(items: items, startingAt: index)
+        position = at
+        invalidateEngineQueue()
+        if isPlaying, engineReady {
+            scheduleNext()
+        }
+    }
+
     public func shutdown() {
-        ticker?.cancel()
-        ticker = nil
+        playGeneration += 1
         engine.stop()
     }
 
-    private func startCurrent() {
+    private func startCurrent(resumeAt: TimeInterval? = nil) {
         guard let item = queue.current else { return }
-        do {
-            try engine.play(url: item.url)
-            position = 0
-            duration = item.duration
-            lastEnqueuedID = nil
-            scheduled.removeAll()
-            isPlaying = true
-            lastError = nil
-            scheduleNext()
-        } catch {
-            isPlaying = false
-            lastError = error.localizedDescription
+        playGeneration += 1
+        let generation = playGeneration
+        let url = item.url
+        position = resumeAt ?? 0
+        duration = item.duration
+        isPlaying = true
+        engineReady = false
+        lastError = nil
+        invalidateEngineQueue()
+        // Return before opening the file. `AudioPlayer.play` blocks the main
+        // thread while it sniffs and decodes headers, and SwiftUI cannot draw
+        // the new track until that call returns.
+        Task { @MainActor in
+            do {
+                try engine.play(url: url)
+                guard playGeneration == generation else {
+                    engine.pause()
+                    return
+                }
+                if let resumeAt, resumeAt > 0 {
+                    engine.seek(to: resumeAt)
+                    position = resumeAt
+                }
+                engineReady = true
+                if let total = engine.duration, total.isFinite, total > 0 {
+                    duration = total
+                }
+                scheduleNext()
+            } catch {
+                guard playGeneration == generation else { return }
+                isPlaying = false
+                engineReady = false
+                lastError = error.localizedDescription
+            }
+        }
+    }
+
+    private func invalidateEngineQueue() {
+        scheduled.removeAll()
+        lastEnqueuedID = nil
+        upcoming.removeAll()
+    }
+
+    private func freezePosition() {
+        if isPlaying, engineReady, let time = engine.currentTime, time.isFinite, time >= 0 {
+            position = time
         }
     }
 
@@ -183,6 +259,7 @@ public final class PlayerModel: ObservableObject {
             try engine.enqueue(url: next.url)
             lastEnqueuedID = next.queueID
             scheduled.insert(next.queueID)
+            upcoming.append(next.queueID)
         } catch {
             lastError = error.localizedDescription
         }
@@ -195,11 +272,14 @@ public final class PlayerModel: ObservableObject {
             // the saved position. Only a start for a different item moves the
             // queue and resets time; otherwise a late start event would undo
             // the restore. Playback state comes from `stateChanged`.
-            if let url, queue.current?.url != url,
-               let index = queue.items.firstIndex(where: { $0.url == url }) {
-                queue.select(index: index)
-                duration = queue.items[index].duration
-                position = 0
+            if let url, queue.current?.url != url {
+                let index = matchingStartIndex(for: url)
+                if let index {
+                    queue.select(index: index)
+                    duration = queue.items[index].duration
+                    position = 0
+                    engineReady = true
+                }
             }
             scheduleNext()
         case .decodingCompleted:
@@ -208,24 +288,30 @@ public final class PlayerModel: ObservableObject {
             // The ticker and explicit seeks own `position`. Reading the engine
             // here would clobber a restored seek, because a paused engine
             // reports zero until rendering resumes.
+            // A paused engine reports zero until rendering resumes. Taking that
+            // zero would wipe a restored or just-captured position. Only trust
+            // a positive clock, and only while we still believe we are playing.
+            if !playing, isPlaying, engineReady,
+               let time = engine.currentTime, time.isFinite, time > 0.25 {
+                position = time
+            }
             isPlaying = playing
         case .failed(let message):
             lastError = message
             isPlaying = false
+            engineReady = false
         }
     }
 
-    private func startTicker() {
-        ticker?.cancel()
-        ticker = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
-                guard let self else { return }
-                if self.isPlaying {
-                    self.position = self.engine.currentTime ?? self.position
-                    self.duration = self.engine.duration ?? self.duration
-                }
-            }
+    /// Prefers the item we actually enqueued. Falling back to the first URL
+    /// match is only for a start we did not schedule ourselves.
+    private func matchingStartIndex(for url: URL) -> Int? {
+        if let nextID = upcoming.first,
+           let index = queue.items.firstIndex(where: { $0.queueID == nextID }),
+           queue.items[index].url == url {
+            upcoming.removeFirst()
+            return index
         }
+        return queue.items.firstIndex(where: { $0.url == url })
     }
 }

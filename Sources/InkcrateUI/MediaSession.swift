@@ -34,6 +34,10 @@ final class MediaSession {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.update() }
             .store(in: &cancellables)
+        player.$position
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &cancellables)
     }
 
     private func configureCommands() {
@@ -104,7 +108,7 @@ final class MediaSession {
             MPMediaItemPropertyArtist: item.artist,
             MPMediaItemPropertyAlbumTitle: item.album,
             MPMediaItemPropertyPlaybackDuration: player.duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.position,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.livePosition,
             MPNowPlayingInfoPropertyPlaybackRate: player.isPlaying ? 1.0 : 0.0,
         ]
         if let existing = center.nowPlayingInfo?[MPMediaItemPropertyArtwork] {

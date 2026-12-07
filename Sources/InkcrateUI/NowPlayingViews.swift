@@ -7,6 +7,12 @@ struct NowPlayingBar: View {
     @Environment(\.inkcrateTheme) private var theme
 
     var body: some View {
+        ObservingPlayer(player: model.player) {
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 16) {
             if let item = model.player.current {
                 AlbumCoverView(artHash: item.artHash, seed: "\(item.artist)|\(item.album)")
@@ -25,12 +31,9 @@ struct NowPlayingBar: View {
                 .frame(minWidth: 140, maxWidth: 230, alignment: .leading)
 
                 VStack(spacing: 3) {
-                    SeekBar(
-                        position: model.player.position,
-                        duration: model.player.duration
-                    ) { model.player.seek(to: $0) }
+                    SeekBar(player: model.player) { model.player.seek(to: $0) }
                     HStack {
-                        Text(Format.duration(model.player.position))
+                        ElapsedTime(player: model.player)
                         Spacer()
                         Text(Format.duration(model.player.duration))
                     }
@@ -79,6 +82,12 @@ struct MiniPlayerView: View {
     var close: () -> Void = {}
 
     var body: some View {
+        ObservingPlayer(player: model.player) {
+            panel
+        }
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 SectionLabel("Now playing")
@@ -117,12 +126,9 @@ struct MiniPlayerView: View {
                 }
 
                 VStack(spacing: 3) {
-                    SeekBar(
-                        position: model.player.position,
-                        duration: model.player.duration
-                    ) { model.player.seek(to: $0) }
+                    SeekBar(player: model.player) { model.player.seek(to: $0) }
                     HStack {
-                        Text(Format.duration(model.player.position))
+                        ElapsedTime(player: model.player)
                         Spacer()
                         Text(Format.duration(model.player.duration))
                     }
@@ -191,6 +197,12 @@ public struct MenuBarPlayerView: View {
     }
 
     public var body: some View {
+        ObservingPlayer(player: model.player) {
+            menu
+        }
+    }
+
+    private var menu: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("INKCRATE")
@@ -221,10 +233,7 @@ public struct MenuBarPlayerView: View {
                     }
                     Spacer()
                 }
-                SeekBar(
-                    position: model.player.position,
-                    duration: model.player.duration
-                ) { model.player.seek(to: $0) }
+                SeekBar(player: model.player) { model.player.seek(to: $0) }
                 Transport(compact: true)
             } else {
                 Text("Nothing playing")

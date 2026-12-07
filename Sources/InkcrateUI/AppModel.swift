@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import InkcrateCore
 import InkcrateLibrary
@@ -116,6 +117,7 @@ public final class AppModel: ObservableObject {
     private var isShutDown = false
     private var countedPlays: Set<Int64> = []
     private var didRestoreSession = false
+    private var playbackCancellables: Set<AnyCancellable> = []
 
     public init() {
         let defaults = UserDefaults.standard
@@ -137,6 +139,14 @@ public final class AppModel: ObservableObject {
             player.setRepeatMode(mode)
         }
         player.setShuffled(defaults.bool(forKey: "playback.shuffle"))
+        // Playback views observe the player directly for the moving playhead.
+        // Everything else (menu-bar icon, current-track title) only needs the
+        // infrequent transport changes, so those are forwarded here. Forwarding
+        // a per-frame position would rebuild the shelf continuously.
+        player.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &playbackCancellables)
         Task { await bootstrap() }
         Task { await watchPlayback() }
     }
@@ -425,37 +435,39 @@ public final class AppModel: ObservableObject {
     // MARK: - Playback
 
     public func play(album: AlbumSummary, startingAt index: Int = 0) {
+        if selectedAlbum?.id == album.id, !albumTracks.isEmpty {
+            play(tracks: albumTracks, artHash: album.artHash, startingAt: index)
+            return
+        }
         Task {
-            let tracks: [TrackSummary]
-            if selectedAlbum?.id == album.id, !albumTracks.isEmpty {
-                tracks = albumTracks
-            } else if let database {
-                tracks = (try? await database.albumTracks(albumID: album.id)) ?? []
-            } else {
-                tracks = []
-            }
+            guard let database else { return }
+            let tracks = (try? await database.albumTracks(albumID: album.id)) ?? []
             play(tracks: tracks, artHash: album.artHash, startingAt: index)
         }
     }
 
     public func play(playlist: PlaylistSummary, startingAt index: Int = 0) {
+        if selectedPlaylist?.id == playlist.id, !playlistTracks.isEmpty {
+            play(tracks: playlistTracks, artHash: nil, startingAt: index)
+            return
+        }
         Task {
-            let tracks: [TrackSummary]
-            if selectedPlaylist?.id == playlist.id, !playlistTracks.isEmpty {
-                tracks = playlistTracks
-            } else if let database {
-                tracks = (try? await database.playlistTracks(playlistID: playlist.id)) ?? []
-            } else {
-                tracks = []
-            }
+            guard let database else { return }
+            let tracks = (try? await database.playlistTracks(playlistID: playlist.id)) ?? []
             play(tracks: tracks, artHash: nil, startingAt: index)
         }
     }
 
     public func play(hit: SearchHit) {
         Task {
-            guard let database, let rootURL else { return }
-            guard let track = try? await database.track(id: hit.id) else { return }
+            guard let database else { return }
+            if let tracks = try? await database.albumTracks(albumID: hit.albumID),
+               tracks.contains(where: { $0.id == hit.id }) {
+                let index = tracks.firstIndex { $0.id == hit.id } ?? 0
+                play(tracks: tracks, artHash: hit.artHash, startingAt: index)
+                return
+            }
+            guard let rootURL, let track = try? await database.track(id: hit.id) else { return }
             guard let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL) else {
                 errorMessage = "This file is outside the selected music folder."
                 return
@@ -467,7 +479,7 @@ public final class AppModel: ObservableObject {
                 artist: track.artist,
                 album: track.album,
                 durationMs: track.durationMs,
-                artHash: hit.artHash
+                artHash: track.artHash ?? hit.artHash
             )
             player.play(items: [item], startingAt: 0)
         }
@@ -478,30 +490,49 @@ public final class AppModel: ObservableObject {
             errorMessage = "Choose a music folder first."
             return
         }
-        var items: [QueueItem] = []
-        var start: Int?
-        for (offset, track) in tracks.enumerated() {
-            guard !track.unavailable,
-                  let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL),
-                  FileManager.default.fileExists(atPath: url.path) else { continue }
-            if offset == index { start = items.count }
-            items.append(
-                QueueItem(
-                    trackID: track.id,
-                    url: url,
-                    title: track.title,
-                    artist: track.artist,
-                    album: track.album,
-                    durationMs: track.durationMs,
-                    artHash: artHash
-                )
-            )
-        }
-        guard !items.isEmpty else {
+        let startOffset = tracks.indices.contains(index) ? index : 0
+        guard let first = Self.queueItem(from: tracks[startOffset], artHash: artHash, root: rootURL) else {
             errorMessage = "None of these tracks are available on disk."
             return
         }
-        player.play(items: items, startingAt: start ?? 0)
+        // Show this track immediately. Checking every sibling path first made
+        // the bar lag behind the click, especially on a long album.
+        player.play(items: [first])
+        let playedID = first.queueID
+        let snapshot = tracks
+        let hash = artHash
+        let root = rootURL
+        Task { @MainActor in
+            let items = await Task.detached(priority: .userInitiated) {
+                var built: [QueueItem] = []
+                for (offset, track) in snapshot.enumerated() {
+                    if offset == startOffset {
+                        built.append(first)
+                        continue
+                    }
+                    if let item = AppModel.queueItem(from: track, artHash: hash, root: root) {
+                        built.append(item)
+                    }
+                }
+                return built
+            }.value
+            player.replaceQueue(items: items, keeping: playedID)
+        }
+    }
+
+    nonisolated private static func queueItem(from track: TrackSummary, artHash: String?, root: URL) -> QueueItem? {
+        guard !track.unavailable,
+              let url = try? PathSafety.resolve(relativePath: track.relativePath, in: root),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return QueueItem(
+            trackID: track.id,
+            url: url,
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            durationMs: track.durationMs,
+            artHash: track.artHash ?? artHash
+        )
     }
 
     // MARK: - Playlists
@@ -715,8 +746,8 @@ public final class AppModel: ObservableObject {
         case .playPause: player.togglePlayPause()
         case .nextTrack: player.next()
         case .previousTrack: player.previous()
-        case .seekBackward(let seconds): player.seek(to: player.position - Double(seconds))
-        case .seekForward(let seconds): player.seek(to: player.position + Double(seconds))
+        case .seekBackward(let seconds): player.seek(to: player.livePosition - Double(seconds))
+        case .seekForward(let seconds): player.seek(to: player.livePosition + Double(seconds))
         case .volumeUp: player.volume = min(1, player.volume + 0.05)
         case .volumeDown: player.volume = max(0, player.volume - 0.05)
         case .toggleMute: player.volume = player.volume > 0 ? 0 : 0.8
@@ -759,7 +790,7 @@ public final class AppModel: ObservableObject {
     private func notePlayProgress() {
         guard let item = player.current, let database else { return }
         guard !countedPlays.contains(item.trackID) else { return }
-        guard Format.countsAsPlay(position: player.position, duration: item.duration) else { return }
+        guard Format.countsAsPlay(position: player.livePosition, duration: item.duration) else { return }
         countedPlays.insert(item.trackID)
         Task { try? await database.recordPlay(trackID: item.trackID) }
     }
@@ -771,7 +802,7 @@ public final class AppModel: ObservableObject {
         defaults.set(player.volume, forKey: "playback.volume")
         if let current = player.current {
             defaults.set(current.trackID, forKey: "playback.trackID")
-            defaults.set(player.position, forKey: "playback.position")
+            defaults.set(player.livePosition, forKey: "playback.position")
         }
     }
 
@@ -795,20 +826,7 @@ public final class AppModel: ObservableObject {
 
     private func queueItems(from tracks: [TrackSummary], artHash: String?) -> [QueueItem] {
         guard let rootURL else { return [] }
-        return tracks.compactMap { track in
-            guard !track.unavailable,
-                  let url = try? PathSafety.resolve(relativePath: track.relativePath, in: rootURL),
-                  FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return QueueItem(
-                trackID: track.id,
-                url: url,
-                title: track.title,
-                artist: track.artist,
-                album: track.album,
-                durationMs: track.durationMs,
-                artHash: artHash
-            )
-        }
+        return tracks.compactMap { Self.queueItem(from: $0, artHash: artHash, root: rootURL) }
     }
 
     public func shutdown() {

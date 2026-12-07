@@ -8,6 +8,24 @@ All notable changes to Inkcrate are recorded here. The format follows
 
 ## [1.0.0] — 2026-12-07
 
+### Fixed
+
+- The now-playing bar follows the player immediately. It previously updated
+  only when some other screen state changed, so a new track appeared late and
+  the progress bar froze.
+- Opening a file no longer blocks the window. The track title is shown before
+  the decoder returns.
+- The progress bar is driven by the audio clock at 30 fps instead of a 250 ms
+  timer, and that clock no longer rebuilds the rest of the window.
+- Seeking, keyboard seek, and "previous track" use the live playhead. They
+  used to act on a position that never moved.
+- Shuffle no longer restarts the current track from the beginning.
+- A gapless advance picks the enqueued queue item, not the first item that
+  shares the same file.
+- Search and recently played continue the album instead of playing one track
+  and stopping.
+- Playlist playback and session restore keep the album cover.
+
 ### Added
 
 - Initial SwiftPM workspace with `InkcrateCore`, `InkcrateLibrary`,
